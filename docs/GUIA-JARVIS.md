@@ -163,8 +163,12 @@ powershell -ExecutionPolicy Bypass -File scripts/jarvis.ps1 serve --host 127.0.0
 | git ou uv não encontrado | PATH não atualizado | Feche e abra o PowerShell; instale o Git para Windows se faltar |
 | Erro de política de execução | Política do PowerShell | Os comandos deste guia já usam `-ExecutionPolicy Bypass`; não mude a política do sistema |
 | serve reclama de FastAPI ou uvicorn | Extra do servidor não instalado | Rode `uv pip install -e ".[server]"` dentro de `%LOCALAPPDATA%/OpenJarvis/src` |
+| `Server dependencies not installed` e `uv sync --extra server` | O `install.sh` do WSL instalou o programa sem o extra do servidor. Um `uv sync` na pasta do código grava no ambiente errado. O comando `jarvis` usa `~/.openjarvis/.venv` | No Ubuntu, na pasta do código: `uv pip install --python ~/.openjarvis/.venv/bin/python -e ".[server]"`. Depois suba de novo o `serve` e deixe essa janela aberta ao abrir `/health` |
 | `/health` não abre | Porta 8000 ocupada | Troque para `--port 8001` e ajuste o jarvis-casa para a nova porta |
+| `ollama run` termina com CUDA error, PTX e código `0xc0000409` | A GTX 1050 de 2 GB não aceita o CUDA deste Ollama. O download do modelo pode ter dado certo mesmo assim | Feche o Ollama na bandeja e suba de novo só na CPU. A GPU fica de fora, como o guia já decidiu |
+| `uv sync` falha com `could not read downloaded file` no cache do puccinialin | O download temporário do Rust veio incompleto. O MSVC já estava presente | Apague a pasta `%LOCALAPPDATA%\puccinialin` e rode o `install.ps1 -SkipService` de novo. Se falhar outra vez, use o plano B do WSL2 |
 | O instalador nativo falha duas vezes | Suporte nativo ainda é marcado como avançado | Plano B: `wsl --install`, abra o Ubuntu e rode o instalador `install.sh` do projeto lá dentro. O servidor fica acessível no Windows em localhost:8000; a voz continua no Windows |
+| No Ubuntu: `This version requires zstd for extraction` e depois `jarvis: command not found` | O instalador do Ollama dentro do WSL precisa do `zstd`. A instalação parou antes de criar o comando `jarvis` | No Ubuntu: `sudo apt-get update && sudo apt-get install -y zstd` e rode de novo o `install.sh --no-analytics`. Os passos já feitos são pulados |
 
 ## Fase 3 — Cérebro: Ollama, modelo e configuração segura
 

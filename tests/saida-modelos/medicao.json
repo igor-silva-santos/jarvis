@@ -1,0 +1,21 @@
+[
+  {
+    "modelo": "qwen3.5:2b",
+    "segundos": 33.77,
+    "tokens": 7,
+    "tokens_por_segundo": 13.2,
+    "texto": "Bom dia, senhor!"
+  },
+  {
+    "modelo": "qwen3.5:4b",
+    "segundos": 32.37,
+    "tokens": 7,
+    "tokens_por_segundo": 10.54,
+    "texto": "Bom dia, senhor!"
+  },
+  {
+    "modelo": "gemma4:e2b",
+    "erro": "HTTP Error 404: Not Found",
+    "segundos": 0.18934746199738584
+  }
+]

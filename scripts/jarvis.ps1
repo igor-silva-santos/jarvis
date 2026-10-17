@@ -1,3 +1,3 @@
-# Atalho para o OpenJarvis. Todos os comandos jarvis do guia passam por aqui.
-Set-Location "$env:LOCALAPPDATA\OpenJarvis\src"
-uv run jarvis @args
+# Atalho para o OpenJarvis instalado no Ubuntu (WSL2).
+# A instalação nativa do Windows falhou no Rust; o servidor fica no Linux.
+wsl -d Ubuntu -u igor -- /home/igor/.local/bin/jarvis @args

@@ -24,20 +24,20 @@ Pronto quando: lint sem erros, testes verdes e nenhum arquivo acima de 350 linha
 
 ## Fase 2 — Instalar o OpenJarvis no Windows
 
-- [ ] Python 3.10–3.13 e git conferidos
-- [ ] `install.ps1` baixado, lido e resumido antes de executar
-- [ ] Instalação com `-SkipService`
-- [ ] `scripts/jarvis.ps1` criado
-- [ ] `--version` responde e `http://127.0.0.1:8000/health` abre
+- [x] Python 3.10–3.13 e git conferidos
+- [x] `install.ps1` baixado, lido e resumido antes de executar
+- [x] Instalação no Ubuntu (WSL2), depois que o instalador nativo falhou duas vezes no Rust
+- [x] `scripts/jarvis.ps1` aponta para o JARVIS do Ubuntu
+- [x] `--version` responde `1.0.5.dev141+gaec6054` e `http://127.0.0.1:8000/health` mostra `{"status":"ok"}`
 
 Pronto quando: `--version` responde e `/health` abre.
 
 ## Fase 3 — Cérebro: Ollama, modelo e configuração segura
 
-- [ ] Ollama instalado
-- [ ] Modelos baixados: `qwen3.5:4b`, `qwen3.5:2b`, `gemma4:e2b`
-- [ ] `scripts/avaliar-modelos.py` criado e rodado
-- [ ] Modelo escolhido e velocidade anotada
+- [x] Ollama instalado no Ubuntu
+- [x] Modelos medidos: `qwen3.5:4b` e `qwen3.5:2b`; `gemma4:e2b` não foi baixado
+- [x] `scripts/avaliar-modelos.py` criado e rodado
+- [x] Modelo escolhido: `qwen3.5:4b`
 - [ ] Backup e preset `morning-digest-minimal --force`
 - [ ] `config.toml`: Ollama, modelo, analytics desligado, servidor em `127.0.0.1`
 - [ ] `doctor`, `scan`, `scan --data-boundaries` e `ask` em português
