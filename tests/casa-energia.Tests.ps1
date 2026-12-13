@@ -15,10 +15,10 @@ Describe 'Invoke-PausarCasa -Simular' {
 }
 
 Describe 'Invoke-IniciarCasa -Simular' {
-    It 'anuncia a subida do servidor em 127.0.0.1' {
+    It 'anuncia a subida do Ollama em 127.0.0.1' {
         $saida = (Invoke-IniciarCasa -Simular) -join "`n"
-        $saida | Should Match 'SIMULAR: Abrindo o Ubuntu'
-        $saida | Should Match '127.0.0.1:8000'
+        $saida | Should Match 'SIMULAR: Subindo o Ollama no Windows'
+        $saida | Should Match '127.0.0.1:11434'
     }
 
     It 'termina com o aviso de partida' {
