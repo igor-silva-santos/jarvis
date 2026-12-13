@@ -70,6 +70,7 @@ python -m ruff check .
 python -m ruff format --check .
 python -m pytest -q
 python scripts/checar_linhas.py
+powershell -ExecutionPolicy Bypass -Command "Invoke-Pester -Script tests/casa-energia.Tests.ps1"
 ```
 
 Regras do projeto: lint limpo, testes verdes e nenhum arquivo Python acima de 350 linhas. O CI roda tudo isso em Python 3.10, 3.11, 3.12 e 3.13.
