@@ -32,7 +32,7 @@ duas palmas -> jarvis-casa (escuta) -> OpenJarvis (modelo e briefing) -> jarvis-
 git clone https://github.com/igor-silva-santos/jarvis.git
 cd jarvis
 python -m venv .venv
-.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m pip install pytest ruff
 ```
 
 ## Rodar
