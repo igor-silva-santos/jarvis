@@ -6,6 +6,7 @@ import json
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 OLLAMA = "http://127.0.0.1:11434"
@@ -71,15 +72,26 @@ def cabe_na_frase_curta(resultado: dict) -> bool:
     )
 
 
+def medir(
+    modelos: Sequence[str],
+    prompts: Sequence[str],
+    funcao_gerar: Callable[[str, str], dict] = gerar,
+) -> list[dict]:
+    resultados: list[dict] = []
+    for modelo in modelos:
+        for indice, prompt in enumerate(prompts, start=1):
+            print(f"Medindo {modelo}, prompt {indice}/{len(prompts)}...", flush=True)
+            resultado = funcao_gerar(modelo, prompt)
+            resultado["prompt"] = indice
+            resultados.append(resultado)
+            print(json.dumps(resultado, ensure_ascii=False), flush=True)
+    return resultados
+
+
 def main() -> int:
     PASTA_SAIDA.mkdir(parents=True, exist_ok=True)
     destino = PASTA_SAIDA / "medicao.json"
-    resultados = []
-    for modelo in MODELOS:
-        print(f"Medindo {modelo}...", flush=True)
-        resultado = gerar(modelo, PROMPTS[0])
-        resultados.append(resultado)
-        print(json.dumps(resultado, ensure_ascii=False), flush=True)
+    resultados = medir(MODELOS, PROMPTS)
     destino.write_text(json.dumps(resultados, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Salvo em {destino}")
     return 0
