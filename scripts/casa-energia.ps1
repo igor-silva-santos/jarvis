@@ -58,9 +58,9 @@ function Start-Recipientes {
 
 function Stop-Ubuntu {
     param([switch] $Simular)
-    Write-Acao "Desligando o WSL ($script:DistroWsl) para devolver a memória ao Windows." -Simular:$Simular
+    Write-Acao "Encerrando a distro $script:DistroWsl do WSL para devolver a memória ao Windows." -Simular:$Simular
     if (-not $Simular) {
-        wsl --shutdown
+        wsl --terminate $script:DistroWsl
     }
 }
 
