@@ -381,7 +381,10 @@ powershell -ExecutionPolicy Bypass -Command "cd jarvis-casa; python -m venv .ven
 | Transcrição ruim | Ruído ou microfone distante | Aproxime o microfone, confirme o `vad_filter` e teste small no lugar de base |
 | Erro de espeak | espeak-ng ausente | Instale o eSpeak NG no Windows ou o pacote espeakng-loader |
 | Instalação do kokoro falha ou o PyTorch pesa demais | Dependência grande | Plano B: voz do Windows (pyttsx3) até resolver; o resto do guia não depende do Kokoro |
+| `Failed to build 'spacy'` ao instalar o kokoro no Python 3.13 | O Kokoro 0.9 pede Python anterior ao 3.13; o pip tenta compilar o spaCy | Recrie o `.venv` do jarvis-casa com Python 3.12. O OpenJarvis continua no 3.13 do Ubuntu |
 | Voz picotada ou acelerada | Trechos muito curtos ou longos | Reagrupe em 100 a 200 tokens e ajuste speed |
+| Voz muito artificial (Kokoro) | Modelo pequeno; voz ou velocidade ruins | Rode `python -m voice.falar --comparar`; ajuste `voz` e `velocidade` em `config/audio.yaml` (tente `pm_santa`, `pf_dora`, 0,88–0,95). Não é voz de cinema; aceite o melhor local ou use `--windows` só para testar |
+| Escuta em branco | Microfone virtual errado ou sinal baixo | Veja o «Nível captado» no `ouvir`; use o índice do microfone físico em `config/audio.yaml` (ex.: Realtek) |
 | Número ou sigla soa estranho | Conversão de texto em fonemas | A persona já manda falar por extenso; crie `config/pronuncia.yaml` com substituições |
 | Sem som | Dispositivo de saída errado | Corrija o índice em `config/audio.yaml` |
 

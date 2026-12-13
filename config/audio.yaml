@@ -1,0 +1,16 @@
+entrada: 3
+entrada_nome: Microfone (USBAudio1.0)
+saida: 4
+voz: pm_santa
+velocidade: 0.92
+motor: kokoro
+fala_rapida: false
+limite_fala_rapida: 400
+whisper_model: large-v3-turbo
+som_pensando: true
+volume_som_pensando: 0.07
+modo_gravacao: silencio
+segundos_gravacao: 12.0
+gravacao_max_segundos: 28.0
+gravacao_silencio_segundos: 1.5
+gravacao_limiar_fala: 0.006

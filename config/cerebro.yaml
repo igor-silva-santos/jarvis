@@ -1,0 +1,9 @@
+modelo: qwen3.5:4b
+modelo_leve: qwen3.5:2b
+segundos_antes_leve: 45
+segundos_modelo_leve: 120
+segundos_openjarvis: 25
+preferir_openjarvis: true
+# hora/data sem Ollama (false = tudo pelo modelo, com aviso de espera)
+respostas_rapidas: true
+revisar_transcricao: true

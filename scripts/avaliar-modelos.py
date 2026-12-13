@@ -1,4 +1,4 @@
-"""Mede modelos locais no Ollama, um por vez, só no processador."""
+"""Mede modelos locais no Ollama, um por vez, na placa de vídeo."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def corpo(modelo: str, prompt: str) -> bytes:
             "stream": False,
             "keep_alive": 0,
             "think": False,
-            "options": {"num_gpu": 0, "num_predict": 80, "temperature": 0.2},
+            "options": {"num_predict": 80, "temperature": 0.2},
         }
     ).encode()
 

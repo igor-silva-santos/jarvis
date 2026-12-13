@@ -38,13 +38,15 @@ Pronto quando: `--version` responde e `/health` abre.
 - [x] Modelos medidos: `qwen3.5:4b` e `qwen3.5:2b`; `gemma4:e2b` não foi baixado
 - [x] `scripts/avaliar-modelos.py` criado e rodado
 - [x] Modelo escolhido: `qwen3.5:4b`
-- [ ] Backup e preset `morning-digest-minimal --force`
-- [ ] `config.toml`: Ollama, modelo, analytics desligado, servidor em `127.0.0.1`
-- [ ] `doctor`, `scan`, `scan --data-boundaries` e `ask` em português
+- [x] Backup e preset `morning-digest-minimal --force`
+- [x] `config.toml`: Ollama, modelo 4B, analytics desligado, servidor em `127.0.0.1`
+- [x] `doctor`, `scan`, `scan --data-boundaries` e `ask` em português
 
 Pronto quando: o modelo escolhido responde em português correto, a velocidade está anotada, o `config.toml` aponta para ele com analytics desligado e servidor em `127.0.0.1`, e o doctor não mostra erro de motor.
 
 ## Fase 4 — Conectar as fontes
+
+Adiada a pedido. O cérebro já conversa sem Gmail, Agenda e Tarefas. E-mail, agenda, clima e notícias entram quando houver tempo. Nada desta fase está concluído.
 
 - [ ] Projeto Google Cloud, APIs e credencial de app para computador
 - [ ] Troca temporária de escopos para somente leitura, conexão e reversão
@@ -57,7 +59,7 @@ Pronto quando: o Google aparece conectado com permissões de leitura, o clima e 
 
 ## Fase 5 — Briefing matinal em português
 
-- [ ] `personas/jarvis-pt.md` e `scripts/instalar-persona.ps1`
+- [x] `personas/jarvis-pt.md` e `scripts/instalar-persona.ps1` (instale no OpenJarvis com o script)
 - [ ] Estágio A: Gmail e Agenda
 - [ ] Briefing em texto conferido com a realidade
 - [ ] Estágio B: clima e notícias
@@ -66,18 +68,23 @@ Pronto quando: o briefing em texto sai em português, correto e sem invenções,
 
 ## Fase 6 — Ouvidos e voz em português
 
-- [ ] Ambiente `.venv` e dependências
-- [ ] `voice/dispositivos.py`, `voice/ouvir.py`, `voice/falar.py`
-- [ ] Teste de fala e de escuta
+- [x] Ambiente `.venv` no Python 3.12 e dependências (Kokoro 0.9.4)
+- [x] `voice/dispositivos.py`, `voice/ouvir.py`, `voice/falar.py` e `config/audio.yaml`
+- [x] Teste inicial de fala (Kokoro toca; qualidade aceita como provisória)
+- [ ] Escuta 9 de 10 em menos de 3 s e voz definitiva (melhor TTS local depois)
+
+Voz: ficamos com `pm_santa`, velocidade 0,92, até escolher alternativa melhor (sem nuvem).
 
 Pronto quando: a voz toca o briefing de teste inteiro sem travar, a escuta acerta 9 de 10 frases em menos de 3 segundos e o áudio não sai do computador.
 
 ## Fase 7 — Escuta contínua e «Bom dia»
 
-- [ ] `voice/escutar.py` com apertar-para-falar
-- [ ] «Bom dia» lê o cache ou gera o briefing
-- [ ] Pergunta simples respondida pela API local
-- [ ] Testes com áudios gravados
+- [x] `voice/escutar.py`, `voice/conversa.py` e `scripts/escutar.ps1`
+- [x] Apertar Enter para falar (escuta contínua e palmas ficam para depois)
+- [x] «Bom dia» lê cache `briefing-AAAA-MM-DD.txt` ou gera digest (180 s)
+- [x] Pergunta via `127.0.0.1:8000`, fallback Ollama; aviso após 2 s
+- [x] Testes unitários (áudio mockado)
+- [ ] Você validou: bom dia, pergunta simples e 9/10 transcrições em menos de 3 s
 
 Pronto quando: dizer «bom dia» toca o briefing completo, uma pergunta simples recebe resposta falada e a transcrição leva menos de 3 segundos em 9 de 10 tentativas.
 

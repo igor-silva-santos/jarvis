@@ -1,0 +1,85 @@
+"""Testes da fala local, dos trechos e da recusa da nuvem."""
+
+import numpy as np
+import pytest
+
+from voice import falar
+
+
+def test_fala_rapida_para_texto_curto() -> None:
+    cfg = {"fala_rapida": True, "limite_fala_rapida": 400}
+    assert falar._usar_voz_rapida(cfg, "Bom dia.", None) is True
+    assert falar._usar_voz_rapida(cfg, "x" * 500, None) is False
+    assert falar._usar_voz_rapida(cfg, "x" * 500, False) is False
+
+
+def test_frase_curta_fica_em_um_trecho() -> None:
+    assert falar.agrupar("Bom dia, senhor.") == ["Bom dia, senhor."]
+
+
+def test_agrupa_frases_curtas_e_respeita_o_teto() -> None:
+    primeira = " ".join(["um"] * 120) + "."
+    segunda = " ".join(["dois"] * 120) + "."
+    trechos = falar.agrupar(f"{primeira} {segunda}")
+    assert len(trechos) == 2
+    assert all(len(trecho.split()) <= falar.MAX_TOKENS for trecho in trechos)
+
+
+def test_frase_longa_e_partida() -> None:
+    trechos = falar.agrupar(" ".join(["palavra"] * 250))
+    assert [len(trecho.split()) for trecho in trechos] == [150, 100]
+
+
+def test_recusa_nuvem_sem_aprovacao() -> None:
+    with pytest.raises(PermissionError):
+        falar.falar("segredo", nuvem=True)
+
+
+def test_nuvem_aprovada_continua_desligada() -> None:
+    with pytest.raises(RuntimeError):
+        falar.falar("segredo", nuvem=True, aprovado=True)
+
+
+def test_tenta_as_vozes_seguintes(monkeypatch) -> None:
+    chamadas: list[str] = []
+
+    def falso(texto: str, voz: str, velocidade: float) -> np.ndarray:
+        chamadas.append(voz)
+        if voz != "pf_dora":
+            raise RuntimeError("espeak")
+        return np.zeros(24, dtype=np.float32)
+
+    monkeypatch.setattr(falar, "_kokoro", falso)
+    monkeypatch.setattr(falar, "_tocar", lambda audio, taxa=24000: None)
+    falar.falar("Bom dia, senhor.", voz="pm_alex")
+    assert chamadas == ["pm_alex", "pm_santa", "pf_dora"]
+
+
+def test_usa_a_voz_do_windows_se_o_kokoro_falhar(monkeypatch) -> None:
+    usados: list[str] = []
+
+    def falha(texto: str, voz: str, velocidade: float) -> np.ndarray:
+        raise RuntimeError("kokoro")
+
+    monkeypatch.setattr(falar, "_kokoro", falha)
+    monkeypatch.setattr(falar, "_falar_windows", lambda texto: usados.append(texto))
+    falar.falar("Bom dia.")
+    assert usados == ["Bom dia."]
+
+
+def test_interromper_nao_segue_para_o_proximo_trecho(monkeypatch) -> None:
+    toques: list[int] = []
+
+    def tocar(audio, taxa: int = 24000) -> None:
+        toques.append(1)
+        falar.interromper()
+
+    def ok(texto: str, voz: str, velocidade: float) -> np.ndarray:
+        return np.zeros(8, dtype=np.float32)
+
+    monkeypatch.setattr(falar, "_kokoro", ok)
+    monkeypatch.setattr(falar, "_tocar", tocar)
+    primeira = " ".join(["um"] * 120) + "."
+    segunda = " ".join(["dois"] * 120) + "."
+    falar.falar(f"{primeira} {segunda}")
+    assert toques == [1]
