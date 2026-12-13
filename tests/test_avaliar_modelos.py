@@ -1,12 +1,12 @@
 """Testes da regra de frase curta, sem falar com o Ollama."""
 
-from importlib.machinery import SourceFileLoader
+import importlib.util
 from pathlib import Path
 
-_MODULO = SourceFileLoader(
-    "avaliar_modelos",
-    str(Path(__file__).resolve().parents[1] / "scripts" / "avaliar-modelos.py"),
-).load_module()
+_CAMINHO = Path(__file__).resolve().parents[1] / "scripts" / "avaliar-modelos.py"
+_ESPECIFICACAO = importlib.util.spec_from_file_location("avaliar_modelos", _CAMINHO)
+_MODULO = importlib.util.module_from_spec(_ESPECIFICACAO)
+_ESPECIFICACAO.loader.exec_module(_MODULO)
 
 
 def test_frase_curta_dentro_do_limite_passa() -> None:

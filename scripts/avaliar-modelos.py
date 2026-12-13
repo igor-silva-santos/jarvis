@@ -15,10 +15,13 @@ PASTA_SAIDA = Path(__file__).resolve().parent.parent / "tests" / "saida-modelos"
 
 PROMPTS = (
     "Responda em uma frase curta, em português do Brasil, tratando o usuário por senhor: bom dia.",
-    "Resuma em duas frases, em português, estes e-mails fictícios: a conta de luz vence amanhã; a reunião foi cancelada; a entrega chega sexta.",
-    "Classifique em JSON, com as chaves importante, ignorar ou fatura, estes itens fictícios: boleto do condomínio, propaganda de loja, convite de reunião amanhã.",
+    "Resuma em duas frases, em português, estes e-mails fictícios: "
+    "a conta de luz vence amanhã; a reunião foi cancelada; a entrega chega sexta.",
+    "Classifique em JSON, com as chaves importante, ignorar ou fatura, estes itens fictícios: "
+    "boleto do condomínio, propaganda de loja, convite de reunião amanhã.",
     "Leia em voz alta, por extenso, a data 22/10/2026 e o valor R$ 1.250,00.",
-    "Responda em uma frase falada, em português, tratando o usuário por senhor: o que merece atenção hoje se a conta vence amanhã?",
+    "Responda em uma frase falada, em português, tratando o usuário por senhor: "
+    "o que merece atenção hoje se a conta vence amanhã?",
 )
 
 
@@ -63,7 +66,9 @@ def gerar(modelo: str, prompt: str, limite: int = 45) -> dict:
 def cabe_na_frase_curta(resultado: dict) -> bool:
     if resultado.get("erro"):
         return False
-    return float(resultado.get("segundos") or 999) <= LIMITE_SEGUNDOS and bool(resultado.get("texto"))
+    return float(resultado.get("segundos") or 999) <= LIMITE_SEGUNDOS and bool(
+        resultado.get("texto")
+    )
 
 
 def main() -> int:
