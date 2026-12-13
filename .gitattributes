@@ -1,0 +1,2 @@
+# Normaliza os fins de linha no índice (LF), independente do git config de cada máquina.
+* text=auto
