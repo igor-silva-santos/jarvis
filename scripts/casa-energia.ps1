@@ -66,21 +66,24 @@ function Stop-Ubuntu {
 
 function Start-JarvisNoUbuntu {
     param([switch] $Simular)
-    $comando = @'
-export CUDA_VISIBLE_DEVICES=-1
-if command -v ollama >/dev/null 2>&1; then
-  nohup ollama serve >/tmp/ollama-casa.log 2>&1 &
-fi
-if command -v jarvis >/dev/null 2>&1; then
-  nohup jarvis serve --host 127.0.0.1 --port 8000 >/tmp/jarvis-casa.log 2>&1 &
-else
-  echo "jarvis ainda não está instalado"
-fi
-'@
-    Write-Acao "Abrindo o Ubuntu e subindo Ollama na CPU e o servidor do JARVIS em 127.0.0.1:8000." -Simular:$Simular
-    if (-not $Simular) {
-        wsl -d $script:DistroWsl -u $script:UsuarioWsl -- bash -lc $comando
+    Write-Acao "Subindo o Ollama no Windows, na placa de vídeo, em 127.0.0.1:11434." -Simular:$Simular
+    if ($Simular) {
+        return
     }
+    try {
+        Invoke-WebRequest -Uri 'http://127.0.0.1:11434/api/tags' -UseBasicParsing -TimeoutSec 3 | Out-Null
+        Write-Acao 'Ollama já está no ar.'
+        return
+    } catch {
+        Write-Acao 'Ollama parado. Abrindo o servidor.'
+    }
+    $exe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
+    if (-not (Test-Path -LiteralPath $exe)) {
+        Write-Acao "Não achei o Ollama em $exe"
+        return
+    }
+    Start-Process -FilePath $exe -ArgumentList 'serve' -WindowStyle Hidden
+    Start-Sleep -Seconds 3
 }
 
 function Invoke-PausarCasa {
