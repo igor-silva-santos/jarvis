@@ -1,6 +1,6 @@
 """Escolha automática do microfone, sem aparelho de verdade."""
 
-from voice.melhor_microfone import escolher_indice, entrada_ruim, indices_para_medir
+from voice.melhor_microfone import entrada_ruim, escolher_indice, indices_para_medir
 
 
 def test_prefere_quem_tem_sinal() -> None:
