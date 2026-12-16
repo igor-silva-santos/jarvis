@@ -1,6 +1,7 @@
 """Testes de hora e data sem Ollama."""
 
 import sys
+import types
 from datetime import datetime, timedelta, timezone
 
 from voice import respostas_rapidas
@@ -42,6 +43,18 @@ def test_frase_hora_em_ponto_e_com_minutos(monkeypatch) -> None:
     com_minutos = fixo.replace(minute=9)
     monkeypatch.setattr(respostas_rapidas, "_agora_local", lambda: com_minutos)
     assert " e " in respostas_rapidas.frase_hora()
+
+
+def test_por_extenso_usa_a_biblioteca_quando_existe(monkeypatch) -> None:
+    modulo = types.SimpleNamespace(num2words=lambda valor, lang: f"{valor} ({lang})")
+    monkeypatch.setitem(sys.modules, "num2words", modulo)
+    assert respostas_rapidas._por_extenso(12) == "12 (pt_BR)"
+
+
+def test_resposta_direta_de_data(monkeypatch) -> None:
+    fixo = datetime(2026, 10, 22, 15, 9, tzinfo=timezone(timedelta(hours=-3)))
+    monkeypatch.setattr(respostas_rapidas, "_agora_local", lambda: fixo)
+    assert respostas_rapidas.resposta_direta("que dia é hoje") == respostas_rapidas.frase_data()
 
 
 def test_resposta_direta_hora_e_none(monkeypatch) -> None:
