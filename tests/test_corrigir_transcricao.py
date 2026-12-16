@@ -99,9 +99,9 @@ def test_que_ora_vira_que_horas() -> None:
     assert nota == "ouvi como horário"
 
 
-def test_quem_proclamou_rep_publica_recebe_artigo() -> None:
-    texto, nota = aplicar("Quem proclamou República do Brasil?")
-    assert texto == "Quem proclamou a República do Brasil?"
+def test_quem_proclamou_rep_publica_sem_acento_recebe_artigo() -> None:
+    texto, nota = aplicar("Quem proclamou republica do Brasil?")
+    assert texto == "Quem proclamou a republica do Brasil?"
     assert nota is not None
 
 
