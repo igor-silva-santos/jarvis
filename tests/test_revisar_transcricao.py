@@ -66,6 +66,36 @@ def test_corrigir_com_ollama_envia_modelo_leve_e_opcoes() -> None:
     assert "que hora são" in payload["prompt"]
 
 
+def test_enviar_devolve_o_json_decodificado() -> None:
+    class Resposta:
+        def read(self) -> bytes:
+            return b'{"response": "ok"}'
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args) -> bool:
+            return False
+
+    with patch("voice.revisar_transcricao.urllib.request.urlopen", return_value=Resposta()):
+        assert revisar_transcricao._enviar({"model": "m"}) == {"response": "ok"}
+
+
+def test_enviar_devolve_none_com_json_invalido() -> None:
+    class Resposta:
+        def read(self) -> bytes:
+            return b"nao e json"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args) -> bool:
+            return False
+
+    with patch("voice.revisar_transcricao.urllib.request.urlopen", return_value=Resposta()):
+        assert revisar_transcricao._enviar({"model": "m"}) is None
+
+
 def test_enviar_devolve_none_quando_a_requisicao_falha() -> None:
     with patch(
         "voice.revisar_transcricao.urllib.request.urlopen",
