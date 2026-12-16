@@ -102,6 +102,36 @@ def test_usa_a_voz_do_windows_se_o_kokoro_falhar(monkeypatch) -> None:
     assert usados == ["Bom dia."]
 
 
+def test_aquecer_voz_nao_faz_nada_no_motor_windows(monkeypatch) -> None:
+    chamadas: list[str] = []
+    monkeypatch.setattr(falar, "carregar", lambda: {"motor": "windows"})
+    monkeypatch.setattr(falar, "_kokoro", lambda *a: chamadas.append("kokoro"))
+    falar.aquecer_voz()
+    assert chamadas == []
+
+
+def test_aquecer_voz_carrega_o_kokoro(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(
+        falar, "carregar", lambda: {"motor": "kokoro", "voz": "pm_santa", "velocidade": 0.9}
+    )
+    monkeypatch.setattr(
+        falar, "_kokoro", lambda texto, voz, velocidade: np.zeros(4, dtype=np.float32)
+    )
+    falar.aquecer_voz()
+    assert "Kokoro pronta" in capsys.readouterr().out
+
+
+def test_aquecer_voz_avisa_quando_falha(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(falar, "carregar", lambda: {"motor": "kokoro"})
+
+    def falha(*args):
+        raise RuntimeError("sem modelo")
+
+    monkeypatch.setattr(falar, "_kokoro", falha)
+    falar.aquecer_voz()
+    assert "não aqueceu" in capsys.readouterr().out
+
+
 def test_interromper_nao_segue_para_o_proximo_trecho(monkeypatch) -> None:
     toques: list[int] = []
 
