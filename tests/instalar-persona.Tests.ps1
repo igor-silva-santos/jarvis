@@ -32,13 +32,13 @@ Describe 'instalar-persona.ps1' {
     It 'chama o wsl com os caminhos convertidos para o WSL' {
         $r = Invoke-InstalarPersonaComWslFalso
         $r.Chamada | Should -Match '-d Ubuntu -u igor -- bash -lc'
-        $r.Chamada | Should -Match '/mnt/c/.*scripts/instalar-persona.sh'
-        $r.Chamada | Should -Match '/mnt/c/.*personas/jarvis-pt.md'
+        $r.Chamada | Should -Match '/mnt/[a-z]/.*scripts/instalar-persona.sh'
+        $r.Chamada | Should -Match '/mnt/[a-z]/.*personas/jarvis-pt.md'
     }
 
     It 'converte a letra da unidade e as barras' {
         $r = Invoke-InstalarPersonaComWslFalso
         $r.Saida | Should -Match 'WSLPATH=/mnt/d/Pasta Com Espaco/arquivo.md'
-        $r.Saida | Should -Match 'Origem: /mnt/c/'
+        $r.Saida | Should -Match 'Origem: /mnt/[a-z]/'
     }
 }
