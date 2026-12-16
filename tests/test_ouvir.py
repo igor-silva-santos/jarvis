@@ -1,5 +1,8 @@
 """Testes da troca de modelo quando a transcrição demora."""
 
+import sys
+import types
+
 import numpy as np
 import pytest
 
@@ -195,6 +198,64 @@ def test_diagnosticar_silencio_procura_outro_microfone(monkeypatch, capsys) -> N
     ouvir.diagnosticar(np.zeros(100, dtype=np.float32))
     assert chamadas == [True]
     assert "Não entrou som" in capsys.readouterr().out
+
+
+def test_aparelho_whisper_com_cuda(monkeypatch) -> None:
+    monkeypatch.setitem(
+        sys.modules, "ctranslate2", types.SimpleNamespace(get_cuda_device_count=lambda: 1)
+    )
+    assert ouvir._aparelho_whisper() == ("cuda", "float16")
+
+
+def test_aparelho_whisper_sem_cuda(monkeypatch) -> None:
+    monkeypatch.setitem(
+        sys.modules, "ctranslate2", types.SimpleNamespace(get_cuda_device_count=lambda: 0)
+    )
+    assert ouvir._aparelho_whisper() == ("cpu", "int8")
+
+
+def test_aparelho_whisper_quando_a_importacao_falha(monkeypatch) -> None:
+    monkeypatch.setitem(sys.modules, "ctranslate2", None)
+    assert ouvir._aparelho_whisper() == ("cpu", "int8")
+
+
+def test_carregar_cria_o_modelo_uma_vez(monkeypatch) -> None:
+    criados = []
+
+    class WhisperModelFalso:
+        def __init__(self, modelo, device, compute_type):
+            criados.append((modelo, device, compute_type))
+
+    monkeypatch.setitem(
+        sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=WhisperModelFalso)
+    )
+    monkeypatch.setattr(ouvir, "_aparelho_whisper", lambda: ("cpu", "int8"))
+    escuta = ouvir.Escuta()
+    primeiro = escuta._carregar()
+    segundo = escuta._carregar()
+    assert primeiro is segundo
+    assert criados == [(escuta.modelo, "cpu", "int8")]
+
+
+def test_transcrever_usa_a_escuta_global(monkeypatch) -> None:
+    chamadas = []
+    falso = types.SimpleNamespace(
+        transcrever=lambda audio, taxa: chamadas.append((audio.size, taxa)) or "ok"
+    )
+    monkeypatch.setattr(ouvir, "_escuta", falso)
+    assert ouvir.transcrever(np.zeros(8, dtype=np.float32)) == "ok"
+    assert chamadas == [(8, ouvir.TAXA)]
+
+
+def test_main_mostra_texto_ou_aviso(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(ouvir, "gravar", lambda segundos: np.zeros(8, dtype=np.float32))
+    monkeypatch.setattr(ouvir, "diagnosticar", lambda audio: None)
+    monkeypatch.setattr(ouvir, "transcrever", lambda audio: "")
+    assert ouvir.main() == 0
+    assert "(nada reconhecido)" in capsys.readouterr().out
+    monkeypatch.setattr(ouvir, "transcrever", lambda audio: "bom dia")
+    assert ouvir.main() == 0
+    assert "bom dia" in capsys.readouterr().out
 
 
 def test_diagnosticar_com_som_nao_troca(monkeypatch) -> None:
