@@ -1,7 +1,10 @@
 """Testes da regra de frase curta, sem falar com o Ollama."""
 
 import importlib.util
+import json
+import urllib.error
 from pathlib import Path
+from unittest.mock import patch
 
 _CAMINHO = Path(__file__).resolve().parents[1] / "scripts" / "avaliar-modelos.py"
 _ESPECIFICACAO = importlib.util.spec_from_file_location("avaliar_modelos", _CAMINHO)
@@ -19,6 +22,51 @@ def test_frase_lenta_nao_passa() -> None:
 
 def test_erro_nao_passa() -> None:
     assert _MODULO.cabe_na_frase_curta({"erro": "timeout", "segundos": 40}) is False
+
+
+def test_corpo_monta_o_pedido() -> None:
+    dado = json.loads(_MODULO.corpo("qwen3.5:2b", "oi"))
+    assert dado["model"] == "qwen3.5:2b"
+    assert dado["prompt"] == "oi"
+    assert dado["stream"] is False
+    assert dado["keep_alive"] == 0
+    assert dado["think"] is False
+    assert dado["options"] == {"num_predict": 80, "temperature": 0.2}
+
+
+def test_gerar_calcula_tokens_por_segundo() -> None:
+    class Resposta:
+        def read(self) -> bytes:
+            return b'{"eval_count": 10, "eval_duration": 2000000000, "response": " Bom dia. "}'
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args) -> bool:
+            return False
+
+    with patch("urllib.request.urlopen", return_value=Resposta()):
+        resultado = _MODULO.gerar("m", "p")
+    assert resultado["modelo"] == "m"
+    assert resultado["tokens"] == 10
+    assert resultado["tokens_por_segundo"] == 5.0
+    assert resultado["texto"] == "Bom dia."
+    assert resultado["segundos"] >= 0
+
+
+def test_gerar_registra_erro_de_rede() -> None:
+    with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("fora do ar")):
+        resultado = _MODULO.gerar("m", "p")
+    assert resultado["modelo"] == "m"
+    assert "fora do ar" in resultado["erro"]
+
+
+def test_main_salva_o_json(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(_MODULO, "PASTA_SAIDA", tmp_path)
+    monkeypatch.setattr(_MODULO, "medir", lambda modelos, prompts: [{"modelo": "x", "prompt": 1}])
+    assert _MODULO.main() == 0
+    salvo = json.loads((tmp_path / "medicao.json").read_text(encoding="utf-8"))
+    assert salvo == [{"modelo": "x", "prompt": 1}]
 
 
 def test_medir_cobre_todos_os_modelos_e_prompts() -> None:
