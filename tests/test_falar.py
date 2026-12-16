@@ -30,6 +30,41 @@ def test_frase_longa_e_partida() -> None:
     assert [len(trecho.split()) for trecho in trechos] == [150, 100]
 
 
+def test_preparar_texto_tira_markdown_e_espacos() -> None:
+    assert falar.preparar_texto("  **Bom**   dia,\n senhor.  ") == "Bom dia, senhor."
+    assert falar.preparar_texto("   ") == ""
+
+
+def test_agrupar_texto_vazio() -> None:
+    assert falar.agrupar("") == []
+    assert falar.agrupar("   ") == []
+
+
+def test_agrupar_sem_pontuacao_fica_um_trecho() -> None:
+    assert falar.agrupar("olá mundo") == ["olá mundo"]
+
+
+def test_frase_longa_no_meio_fecha_o_acumulado() -> None:
+    curta = "Bom dia."
+    longa = " ".join(["palavra"] * 250)
+    trechos = falar.agrupar(f"{curta} {longa}")
+    assert [len(trecho.split()) for trecho in trechos] == [2, 150, 100]
+    assert trechos[0] == curta
+
+
+def test_duas_frases_no_limite_exato_ficam_juntas() -> None:
+    primeira = " ".join(["um"] * 100) + "."
+    segunda = " ".join(["dois"] * 100) + "."
+    trechos = falar.agrupar(f"{primeira} {segunda}")
+    assert len(trechos) == 1
+    assert len(trechos[0].split()) == 200
+
+
+def test_ordem_vozes_poe_a_principal_na_frente() -> None:
+    assert falar._ordem_vozes("pm_santa") == ("pm_santa", "pm_alex", "pf_dora")
+    assert falar._ordem_vozes("desconhecida") == falar.VOZES_KOKORO
+
+
 def test_recusa_nuvem_sem_aprovacao() -> None:
     with pytest.raises(PermissionError):
         falar.falar("segredo", nuvem=True)
