@@ -172,6 +172,95 @@ def test_enviar_json_devolve_none_quando_a_requisicao_falha() -> None:
         assert conversa._enviar_json("http://127.0.0.1:1/x", {}, 0.1) is None
 
 
+def test_mensagens_incluem_data_na_pergunta_de_data() -> None:
+    corpo = conversa.mensagens([], "Que dia é hoje?")
+    assert "Data de hoje no Windows" in corpo[-1]["content"]
+    assert "Responda só a data" in corpo[-1]["content"]
+
+
+def test_aquecer_modelo_prefere_o_principal() -> None:
+    with patch("voice.conversa.carregar", return_value=CFG):
+        with patch("voice.conversa._aquecer_um", return_value=True) as aquecer:
+            ok, modelo = conversa.aquecer_modelo()
+    assert ok is True
+    assert modelo == "qwen3.5:4b"
+    assert conversa._sessao_modelo == "qwen3.5:4b"
+    aquecer.assert_called_once_with("qwen3.5:4b", 45)
+
+
+def test_aquecer_um_monta_o_payload() -> None:
+    with patch("voice.conversa._enviar_json", return_value={"response": "pronto"}) as enviar:
+        assert conversa._aquecer_um("qwen3.5:4b", 10) is True
+    url, payload, timeout = enviar.call_args[0]
+    assert url == conversa.OLLAMA_GENERATE
+    assert payload["model"] == "qwen3.5:4b"
+    assert payload["keep_alive"] == "30m"
+    assert payload["options"] == {"num_predict": 6, "temperature": 0}
+    assert timeout == 10
+
+
+def test_aquecer_um_falha_sem_resposta() -> None:
+    with patch("voice.conversa._enviar_json", return_value=None):
+        assert conversa._aquecer_um("qwen3.5:4b", 10) is False
+
+
+def test_responder_com_modelo_principal_aquecido() -> None:
+    with patch("voice.conversa.carregar", return_value=CFG):
+        with patch("voice.conversa._servico_ok", return_value=False):
+            with patch("voice.conversa._sessao_modelo", "qwen3.5:4b"):
+                with patch("voice.conversa._tentar_modelo", return_value="do principal"):
+                    texto, diag, modelo, caiu = conversa.responder("oi", [])
+    assert (texto, diag, modelo, caiu) == ("do principal", "", "qwen3.5:4b", False)
+
+
+def test_responder_sem_aquecimento_tenta_o_principal_antes() -> None:
+    with patch("voice.conversa.carregar", return_value=CFG):
+        with patch("voice.conversa._servico_ok", return_value=False):
+            with patch("voice.conversa._sessao_modelo", None):
+                with patch(
+                    "voice.conversa._tentar_modelo", return_value="primeira resposta"
+                ) as tentar:
+                    texto, diag, modelo, caiu = conversa.responder("oi", [])
+    assert (texto, diag, modelo, caiu) == ("primeira resposta", "", "qwen3.5:4b", False)
+    assert tentar.call_args[0][1] == "qwen3.5:4b"
+
+
+def test_postar_openai_compat_usa_o_endpoint_openai() -> None:
+    resposta = {"choices": [{"message": {"content": "oi"}}]}
+    with patch("voice.conversa._enviar_json", return_value=resposta) as enviar:
+        assert conversa._postar_openai_compat([], "m", 1.0) == "oi"
+    assert enviar.call_args[0][0] == conversa.OLLAMA_OPENAI
+
+
+def test_enviar_json_devolve_o_corpo_decodificado() -> None:
+    class RespostaFalsa:
+        def read(self) -> bytes:
+            return b'{"ok": true}'
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args) -> bool:
+            return False
+
+    with patch("voice.conversa.urllib.request.urlopen", return_value=RespostaFalsa()):
+        assert conversa._enviar_json("http://127.0.0.1:1/x", {"a": 1}, 0.1) == {"ok": True}
+
+
+def test_servico_ok_confere_o_status() -> None:
+    class RespostaFalsa:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args) -> bool:
+            return False
+
+    with patch("voice.conversa.urllib.request.urlopen", return_value=RespostaFalsa()):
+        assert conversa._servico_ok("http://127.0.0.1:1/health") is True
+
+
 def test_servico_ok_devolve_falso_quando_a_conexao_falha() -> None:
     with patch(
         "voice.conversa.urllib.request.urlopen",
