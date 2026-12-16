@@ -113,6 +113,78 @@ def test_gerar_briefing_registra_erro_sem_conteudo(tmp_path: Path, monkeypatch) 
     assert "Briefing" not in log
 
 
+def test_pasta_log_no_linux(monkeypatch) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert escutar.pasta_log().parts[-4:] == (".local", "share", "jarvis-casa", "logs")
+
+
+def test_ler_briefing_sem_arquivo(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(escutar, "arquivo_briefing_hoje", lambda: tmp_path / "nao-existe.txt")
+    assert escutar.ler_briefing_cache() is None
+
+
+def test_tratar_bom_dia_gera_e_salva(monkeypatch) -> None:
+    falado: list[str] = []
+    salvo: list[str] = []
+    monkeypatch.setattr(escutar, "ler_briefing_cache", lambda: None)
+    monkeypatch.setattr(escutar, "_falar_aguarde_curto", lambda frase: None)
+    monkeypatch.setattr(escutar, "gerar_briefing", lambda: ("Texto novo.", None))
+    monkeypatch.setattr(escutar, "salvar_briefing_cache", lambda texto: salvo.append(texto))
+    monkeypatch.setattr(escutar.falar, "falar", lambda texto, **kwargs: falado.append(texto))
+    escutar.tratar_bom_dia()
+    assert salvo == ["Texto novo."]
+    assert falado == ["Texto novo."]
+
+
+def test_falar_com_metricas_mede_o_tempo(monkeypatch) -> None:
+    metricas = []
+    monkeypatch.setattr(escutar.falar, "falar", lambda texto, **kwargs: None)
+    monkeypatch.setattr(
+        escutar,
+        "mostrar_metricas",
+        lambda ia, voz, ouvir, total: metricas.append((ia, voz, ouvir, total)),
+    )
+    escutar._falar_com_metricas("Bom dia.", tempo_ouvir=1.0, inicio_total=0.0, tempo_ia=2.0)
+    ia, voz, ouvir, total = metricas[0]
+    assert (ia, ouvir) == (2.0, 1.0)
+    assert voz >= 0
+    assert total >= 0
+
+
+def test_responder_pergunta_sem_resposta_fala_o_diagnostico(monkeypatch) -> None:
+    legenda = []
+    falado = []
+    monkeypatch.setattr(escutar, "_falar_aguarde_curto", lambda frase: None)
+    monkeypatch.setattr(escutar.som_pensando, "iniciar", lambda: None)
+    monkeypatch.setattr(escutar.som_pensando, "parar", lambda: None)
+    monkeypatch.setattr(escutar, "legenda", lambda origem, texto: legenda.append(texto))
+    monkeypatch.setattr(
+        escutar, "_falar_com_metricas", lambda texto, **kwargs: falado.append(texto)
+    )
+    monkeypatch.setattr(
+        escutar.conversa,
+        "responder",
+        lambda p, h: (None, "O Ollama não está respondendo.", "qwen3.5:4b", False),
+    )
+    historico = escutar.responder_pergunta("oi", [], tempo_ouvir=0.0, inicio_total=0.0)
+    assert historico == []
+    assert legenda[-1] == "O Ollama não está respondendo."
+    assert falado[-1] == "O Ollama não está respondendo."
+
+
+def test_processar_audio_sem_texto_devolve_o_historico(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(escutar.ouvir, "diagnosticar", lambda audio: None)
+    monkeypatch.setattr(escutar.ouvir, "transcrever", lambda audio: "")
+    historico = [{"role": "user", "content": "oi"}]
+    assert escutar.processar_audio(np.zeros(8, dtype=np.float32), historico) is historico
+    assert "(nada reconhecido)" in capsys.readouterr().out
+
+
+def test_gravar_uma_vez_chama_o_gravador_automatico(monkeypatch) -> None:
+    monkeypatch.setattr(escutar.ouvir, "gravar_automatico", lambda: "audio")
+    assert escutar.gravar_uma_vez() == "audio"
+
+
 def test_pede_parar_exige_a_frase_exata() -> None:
     assert escutar.pede_parar("cancelar")
     assert not escutar.pede_parar("para agora")
