@@ -1,7 +1,6 @@
 """Testes do loop de escuta (sem microfone nem modelos)."""
 
 from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
 
@@ -47,6 +46,7 @@ def test_bom_dia_usa_cache(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_processar_audio_com_transcricao_mockada(monkeypatch) -> None:
+    monkeypatch.setattr(escutar.ouvir, "diagnosticar", lambda _audio: None)
     monkeypatch.setattr(escutar.ouvir, "transcrever", lambda audio: "qual a hora")
     monkeypatch.setattr(
         escutar,
@@ -72,6 +72,8 @@ def test_resposta_direta_nao_avisa_ollama(monkeypatch) -> None:
 
 def test_pergunta_livre_avisa_antes_ollama(monkeypatch) -> None:
     avisos: list[str] = []
+    monkeypatch.setattr(escutar.som_pensando, "iniciar", lambda: None)
+    monkeypatch.setattr(escutar.som_pensando, "parar", lambda: None)
     monkeypatch.setattr(escutar, "_falar_aguarde_curto", lambda f: avisos.append(f))
     monkeypatch.setattr(escutar, "_falar_com_metricas", lambda *a, **k: None)
     monkeypatch.setattr(
@@ -94,6 +96,7 @@ def test_gerar_briefing_registra_erro_sem_conteudo(tmp_path: Path, monkeypatch) 
     monkeypatch.setattr(escutar, "pasta_log", lambda: log_dir)
     monkeypatch.setattr(escutar, "gerar_briefing", lambda: (None, "token expirado"))
     falado: list[str] = []
+
     def registrar_fala(texto, **kwargs):
         falado.append(texto)
 

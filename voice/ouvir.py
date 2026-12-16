@@ -107,7 +107,11 @@ def deve_parar_gravacao(
 ) -> bool:
     if total_segundos >= max_segundos:
         return True
-    if comecou_falar and total_segundos >= minimo_antes_parar and silencio_segundos >= silencio_limite:
+    if (
+        comecou_falar
+        and total_segundos >= minimo_antes_parar
+        and silencio_segundos >= silencio_limite
+    ):
         return True
     if total_segundos >= espera_sem_voz and not comecou_falar:
         return True

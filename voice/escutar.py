@@ -23,9 +23,10 @@ from voice import (
     som_pensando,
 )
 from voice.config_audio import carregar as carregar_audio
-from voice.dispositivos import nome_entrada
 from voice.config_cerebro import carregar as carregar_cerebro
-from voice.legenda import arquivo_legenda, mostrar as legenda, mostrar_metricas
+from voice.dispositivos import nome_entrada
+from voice.legenda import arquivo_legenda, mostrar_metricas
+from voice.legenda import mostrar as legenda
 
 RAIZ = Path(__file__).resolve().parent.parent
 SCRIPT_JARVIS = RAIZ / "scripts" / "jarvis.ps1"

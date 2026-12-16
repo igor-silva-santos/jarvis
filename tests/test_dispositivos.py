@@ -40,7 +40,11 @@ def test_resolver_ignora_indice_se_o_nome_nao_bate(tmp_path: Path) -> None:
     caminho = tmp_path / "audio.yaml"
     salvar({"entrada": 0, "entrada_nome": "USBAudio", "saida": 4}, caminho)
     dispositivos = [
-        {"name": "SteelSeries Sonar - Microphone", "max_input_channels": 1, "max_output_channels": 0},
+        {
+            "name": "SteelSeries Sonar - Microphone",
+            "max_input_channels": 1,
+            "max_output_channels": 0,
+        },
         {"name": "Microfone (USBAudio1.0)", "max_input_channels": 1, "max_output_channels": 0},
     ]
     assert resolver_entrada(dispositivos, caminho) == 1
@@ -58,7 +62,9 @@ def test_resolver_entrada_por_nome_no_yaml(tmp_path: Path) -> None:
 
 def test_salvar_mantem_chaves_de_gravacao(tmp_path: Path) -> None:
     caminho = tmp_path / "audio.yaml"
-    salvar({"entrada": 1, "saida": 2, "modo_gravacao": "silencio", "whisper_model": "small"}, caminho)
+    salvar(
+        {"entrada": 1, "saida": 2, "modo_gravacao": "silencio", "whisper_model": "small"}, caminho
+    )
     dados = carregar(caminho)
     assert dados["modo_gravacao"] == "silencio"
     assert dados["whisper_model"] == "small"

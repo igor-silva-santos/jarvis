@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Instalar ferramentas de qualidade
-        run: python -m pip install pytest ruff
+        run: python -m pip install pytest ruff numpy
       - name: Lint
         run: python -m ruff check .
       - name: Formatação
@@ -32,6 +32,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Instalar Pester
+        shell: pwsh
+        run: Install-Module -Name Pester -RequiredVersion 5.9.2 -Scope CurrentUser -Force -SkipPublisherCheck
       - name: Testes Pester
         shell: pwsh
-        run: Invoke-Pester -Path tests -Output Detailed
+        run: |
+          Import-Module Pester -RequiredVersion 5.9.2
+          Invoke-Pester -Path tests -Output Detailed -CI

@@ -20,6 +20,7 @@ OLLAMA_GENERATE = "http://127.0.0.1:11434/api/generate"
 MAX_TROCAS = 6
 _sessao_modelo: str | None = None
 
+
 def _agora_local() -> datetime:
     return datetime.now().astimezone()
 
@@ -41,9 +42,7 @@ def _pergunta_sobre_hora(texto: str) -> bool:
 
 def _pergunta_sobre_data(texto: str) -> bool:
     norm = re.sub(r"[^\w\s]", " ", texto.lower())
-    return bool(
-        re.search(r"\b(que dia|qual dia|data de hoje|dia de hoje|que data)\b", norm)
-    )
+    return bool(re.search(r"\b(que dia|qual dia|data de hoje|dia de hoje|que data)\b", norm))
 
 
 def _instrucao_sistema() -> str:
@@ -79,8 +78,14 @@ def mensagens(historico: list[dict[str, str]], pergunta: str) -> list[dict[str, 
     ]
 
 
-def anexar_troca(historico: list[dict[str, str]], pergunta: str, resposta: str) -> list[dict[str, str]]:
-    novo = [*historico, {"role": "user", "content": pergunta}, {"role": "assistant", "content": resposta}]
+def anexar_troca(
+    historico: list[dict[str, str]], pergunta: str, resposta: str
+) -> list[dict[str, str]]:
+    novo = [
+        *historico,
+        {"role": "user", "content": pergunta},
+        {"role": "assistant", "content": resposta},
+    ]
     return novo[-(MAX_TROCAS * 2) :]
 
 
@@ -217,7 +222,9 @@ def _prompt_de_mensagens(mensagens: list[dict[str, str]]) -> str:
     return "\n".join(linhas)
 
 
-def _postar_ollama_generate(mensagens: list[dict[str, str]], modelo: str, timeout: float) -> str | None:
+def _postar_ollama_generate(
+    mensagens: list[dict[str, str]], modelo: str, timeout: float
+) -> str | None:
     payload = {
         "model": modelo,
         "prompt": _prompt_de_mensagens(mensagens),
@@ -245,11 +252,15 @@ def _postar_ollama_chat(mensagens: list[dict[str, str]], modelo: str, timeout: f
     return texto or None
 
 
-def _postar_openai_compat(mensagens: list[dict[str, str]], modelo: str, timeout: float) -> str | None:
+def _postar_openai_compat(
+    mensagens: list[dict[str, str]], modelo: str, timeout: float
+) -> str | None:
     return _postar_openai(OLLAMA_OPENAI, mensagens, modelo, timeout)
 
 
-def _postar_openai(url: str, mensagens: list[dict[str, str]], modelo: str, timeout: float) -> str | None:
+def _postar_openai(
+    url: str, mensagens: list[dict[str, str]], modelo: str, timeout: float
+) -> str | None:
     dados = _enviar_json(url, _payload(mensagens, modelo), timeout)
     if dados is None:
         return None

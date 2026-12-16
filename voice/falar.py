@@ -15,10 +15,7 @@ from voice.legenda import mostrar as legenda
 
 TAXA = 24000
 MAX_TOKENS = 200
-FRASE_COMPARACAO = (
-    "Bom dia, senhor. São vinte e dois de outubro. "
-    "A conta de luz vence amanhã."
-)
+FRASE_COMPARACAO = "Bom dia, senhor. São vinte e dois de outubro. A conta de luz vence amanhã."
 FRASES_DE_TESTE = (
     "Vinte e dois de outubro de dois mil e vinte e seis. "
     "Mil duzentos e cinquenta reais. "

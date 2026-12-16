@@ -38,10 +38,7 @@ def texto_modo_voz() -> str:
 
 def instrucao_sistema(relogio: str) -> str:
     nucleo = texto_modo_voz()
-    return (
-        f"{nucleo}\n\n"
-        f"Relógio do computador do senhor (única fonte para hora e data): {relogio}."
-    )
+    return f"{nucleo}\n\nRelógio do computador do senhor (única fonte para hora e data): {relogio}."
 
 
 def caminho_persona() -> Path:

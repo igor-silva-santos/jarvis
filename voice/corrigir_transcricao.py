@@ -40,10 +40,7 @@ def _parece_hora_errada(norm: str) -> bool:
 def _parece_data_errada(norm: str) -> bool:
     if len(norm) > 50:
         return False
-    return bool(
-        re.search(r"\b(dia|data)\b", norm)
-        and re.search(r"\b(hoje|agora)\b", norm)
-    )
+    return bool(re.search(r"\b(dia|data)\b", norm) and re.search(r"\b(hoje|agora)\b", norm))
 
 
 def _corrigir_republica_e_similares(texto: str) -> tuple[str, str | None]:
