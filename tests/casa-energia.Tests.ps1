@@ -14,6 +14,19 @@ Describe 'Invoke-PausarCasa -Simular' {
         $saida = (Invoke-PausarCasa -Simular) -join "`n"
         $saida | Should -Match 'SIMULAR: Pausa pedida'
     }
+
+    It 'não encerra nenhum processo de verdade' {
+        Mock Stop-Process { }
+        Invoke-PausarCasa -Simular | Out-Null
+        Should -Invoke Stop-Process -Times 0 -Exactly
+    }
+
+    It 'não chama o wsl nem o docker' {
+        function wsl { throw 'wsl foi chamado no modo -Simular' }
+        function docker { throw 'docker foi chamado no modo -Simular' }
+        { Invoke-PausarCasa -Simular } | Should -Not -Throw
+        { Invoke-IniciarCasa -Simular } | Should -Not -Throw
+    }
 }
 
 Describe 'Invoke-IniciarCasa -Simular' {
