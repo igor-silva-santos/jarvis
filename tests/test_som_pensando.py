@@ -1,6 +1,10 @@
 """Testes do som de espera: configuração e controle da thread (sem tocar áudio)."""
 
+import sys
 import threading
+import types
+
+import numpy as np
 
 from voice import som_pensando
 
@@ -55,6 +59,51 @@ def test_iniciar_cria_uma_thread_e_parar_encerra(monkeypatch) -> None:
 
     som_pensando.parar()
     assert not primeira.is_alive()
+
+
+def test_loop_escreve_blocos_e_para(monkeypatch) -> None:
+    escritos = []
+    opcoes = {}
+
+    class Stream:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def write(self, dados):
+            escritos.append(dados)
+            if len(escritos) == 2:
+                som_pensando._parar.set()
+
+    def abrir(**kwargs):
+        opcoes.update(kwargs)
+        return Stream()
+
+    monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(OutputStream=abrir))
+    monkeypatch.setattr(som_pensando, "_volume", lambda: 0.5)
+    monkeypatch.setattr(som_pensando, "indice_saida", lambda: 7)
+    som_pensando._parar.clear()
+    som_pensando._loop()
+
+    assert opcoes == {"samplerate": 22050, "channels": 1, "dtype": "float32", "device": 7}
+    assert len(escritos) == 2
+    assert escritos[0].shape == (int(22050 * 0.06), 1)
+    assert escritos[0].dtype == np.float32
+    assert float(np.max(np.abs(escritos[0]))) > 0
+    assert not np.array_equal(escritos[0], escritos[1])
+
+
+def test_loop_ignora_erro_do_aparelho(monkeypatch) -> None:
+    def abrir(**kwargs):
+        raise RuntimeError("sem áudio")
+
+    monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(OutputStream=abrir))
+    monkeypatch.setattr(som_pensando, "_volume", lambda: 0.5)
+    monkeypatch.setattr(som_pensando, "indice_saida", lambda: None)
+    som_pensando._parar.clear()
+    som_pensando._loop()
 
 
 def test_parar_sem_thread_nao_explode(monkeypatch) -> None:
