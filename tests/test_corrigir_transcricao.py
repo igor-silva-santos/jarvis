@@ -81,6 +81,18 @@ def test_quem_proclamou_com_artigo_nao_muda() -> None:
         assert nota is None
 
 
+def test_curacao_com_contexto_vira_que_horas() -> None:
+    texto, nota = aplicar("curacao de amigos")
+    assert texto == "que horas são"
+    assert nota == "ouvi como horário"
+
+
+def test_que_oracao_vira_que_horas() -> None:
+    texto, nota = aplicar("que oração é essa")
+    assert texto == "que horas são"
+    assert nota == "ouvi como horário"
+
+
 def test_que_ora_vira_que_horas() -> None:
     texto, nota = aplicar("que ora são")
     assert texto == "que horas são"
