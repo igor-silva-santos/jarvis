@@ -56,13 +56,16 @@ def _corrigir_republica_e_similares(texto: str) -> tuple[str, str | None]:
         saida = re.sub(r"\bprocuram\b", "proclamou", saida, flags=re.IGNORECASE)
         notas.append("proclamou")
     if re.search(r"\bquem\s+proclamou\b", saida, flags=re.IGNORECASE):
-        saida = re.sub(
+        corrigido = re.sub(
             r"\bproclamou\s+(?!a\s+)",
             "proclamou a ",
             saida,
             count=1,
             flags=re.IGNORECASE,
         )
+        if corrigido != saida:
+            saida = corrigido
+            notas.append("proclamou a")
     if notas:
         return saida, "ajuste: " + ", ".join(notas)
     return texto, None
