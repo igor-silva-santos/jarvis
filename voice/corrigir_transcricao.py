@@ -5,6 +5,12 @@ from __future__ import annotations
 import re
 import unicodedata
 
+# Palavras que já iniciam o objeto: nesses casos não falta artigo.
+_ARTIGOS_E_LIGACOES = (
+    "a|o|as|os|ao|à|às|aos|um|uma|uns|umas|"
+    "de|da|do|das|dos|em|no|na|nos|nas|por|para|com|que|se|e|ou"
+)
+
 
 def _normalizar(texto: str) -> str:
     sem_acento = "".join(
@@ -57,7 +63,7 @@ def _corrigir_republica_e_similares(texto: str) -> tuple[str, str | None]:
         notas.append("proclamou")
     if re.search(r"\bquem\s+proclamou\b", saida, flags=re.IGNORECASE):
         corrigido = re.sub(
-            r"\bproclamou\s+(?!a\s+)",
+            rf"\bproclamou\s+(?!(?:{_ARTIGOS_E_LIGACOES})\b)",
             "proclamou a ",
             saida,
             count=1,

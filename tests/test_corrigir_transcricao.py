@@ -70,6 +70,17 @@ def test_quem_proclamou_ganha_o_a() -> None:
     assert nota is not None
 
 
+def test_quem_proclamou_com_artigo_nao_muda() -> None:
+    for frase in (
+        "Quem proclamou o Brasil?",
+        "Quem proclamou o decreto?",
+        "Quem proclamou a República?",
+    ):
+        texto, nota = aplicar(frase)
+        assert texto == frase
+        assert nota is None
+
+
 def test_que_ora_vira_que_horas() -> None:
     texto, nota = aplicar("que ora são")
     assert texto == "que horas são"
