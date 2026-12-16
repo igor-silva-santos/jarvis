@@ -3,6 +3,8 @@
 
 $ErrorActionPreference = 'Stop'
 
+. (Join-Path $PSScriptRoot 'python-path.ps1')
+
 $py313 = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313'
 $py313Scripts = Join-Path $py313 'Scripts'
 $py315 = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python315'
@@ -14,10 +16,6 @@ if (-not (Test-Path $python313)) {
     exit 1
 }
 
-function Normalizar([string]$caminho) {
-    return $caminho.Trim().TrimEnd('\').ToLowerInvariant()
-}
-
 $retirar = @(
     (Normalizar $py313),
     (Normalizar $py313Scripts),
@@ -26,17 +24,8 @@ $retirar = @(
 )
 
 $bruto = [Environment]::GetEnvironmentVariable('Path', 'User')
-if (-not $bruto) {
-    $bruto = ''
-}
 
-$filtradas = @(
-    $bruto -split ';' | Where-Object {
-        $_ -and ($_.Trim() -ne '') -and ($retirar -notcontains (Normalizar $_))
-    }
-)
-
-$novaLista = @($py313, $py313Scripts) + $filtradas
+$novaLista = Montar-NovaListaPath -PathAtual $bruto -Retirar $retirar -ColocarNaFrente @($py313, $py313Scripts)
 
 [Environment]::SetEnvironmentVariable('Path', ($novaLista -join ';'), 'User')
 [Environment]::SetEnvironmentVariable('PY_PYTHON', '3.13', 'User')
