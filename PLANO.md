@@ -112,11 +112,25 @@ Pronto quando: a interface abre e o doctor oficial, o scan e o `check-casa.py` m
 
 Pronto quando: na manhã seguinte o arquivo de hoje existe sem você ter pedido e toca ao comando de voz.
 
+## Fase 11 — Casa pelo Home Assistant
+
+O assistente pessoal continua no jarvis-casa. O Home Assistant só recebe comando de luz, tomada, TV, ar e leitura de sensor. Ações críticas pedem «confirmo».
+
+- [x] `config/casa.yaml` sem token
+- [x] Cliente local em `voice/casa.py` e intenção em `voice/intencao_casa.py`
+- [x] Loop de voz desvia comando de casa, sem passar pelo Ollama
+- [x] `scripts/checar-casa.ps1` e testes
+- [ ] Você criou o token e `checar-casa.ps1` mostrou OK
+- [ ] «liga a luz da sala» funcionou no loop de voz
+
+Pronto quando: um comando simples de casa é falado de volta com o que o Home Assistant respondeu, e uma pergunta comum continua no OpenJarvis.
+
 ## Checklist final
 
 - [ ] Duas palmas acordam o assistente e ele diz «Online. Às suas ordens.»
 - [ ] «Bom dia» toca o briefing completo, em português e com dados corretos
 - [ ] Escuta e fala em português, localmente
+- [ ] Comando de casa passa pelo Home Assistant, com token fora do repositório
 - [ ] O briefing é gerado sozinho todo dia e fica guardado
 - [ ] O Google está conectado só com permissão de leitura
 - [ ] `jarvis doctor`, `jarvis scan` e `check-casa.py` mostram tudo OK

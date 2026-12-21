@@ -217,12 +217,14 @@ def test_usa_respostas_rapidas_aceita_texto(monkeypatch) -> None:
 
 
 def test_texto_ajuda_gravacao_fixo_e_silencio(monkeypatch) -> None:
+    from voice import loop_voz
+
     monkeypatch.setattr(
-        escutar, "carregar_audio", lambda: {"modo_gravacao": "fixo", "segundos_gravacao": 7}
+        loop_voz, "carregar_audio", lambda: {"modo_gravacao": "fixo", "segundos_gravacao": 7}
     )
     assert "7 s fixos" in escutar._texto_ajuda_gravacao()
     monkeypatch.setattr(
-        escutar,
+        loop_voz,
         "carregar_audio",
         lambda: {
             "modo_gravacao": "silencio",
