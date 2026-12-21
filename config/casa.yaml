@@ -1,0 +1,6 @@
+# Home Assistant na rede local. O token NÃO entra neste arquivo.
+# Defina a variável de ambiente JARVIS_HA_TOKEN (fora do repositório).
+url: http://127.0.0.1:8123
+idioma: pt-BR
+ativo: true
+timeout_segundos: 8

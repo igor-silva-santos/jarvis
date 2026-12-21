@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from voice import (
+    casa_fala,
     conversa,
     corrigir_transcricao,
     falar,
@@ -22,10 +23,9 @@ from voice import (
     revisar_transcricao,
     som_pensando,
 )
-from voice.config_audio import carregar as carregar_audio
 from voice.config_cerebro import carregar as carregar_cerebro
-from voice.dispositivos import nome_entrada
-from voice.legenda import arquivo_legenda, mostrar_metricas
+from voice.dispositivos import nome_entrada  # noqa: F401 — o loop_voz lê este nome
+from voice.legenda import arquivo_legenda, mostrar_metricas  # noqa: F401
 from voice.legenda import mostrar as legenda
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -249,7 +249,20 @@ def processar_fala(
         return historico
     norm = normalizar(limpo)
     if pede_parar(norm):
+        casa_fala.limpar_pendente()
         falar.interromper()
+        return historico
+    if casa_fala.tem_pendente() or casa_fala.e_da_casa(limpo):
+        print("(casa — Home Assistant)")
+        inicio_ia = time.perf_counter()
+        resposta = casa_fala.fala_para_loop(limpo)
+        legenda("JARVIS", resposta)
+        _falar_com_metricas(
+            resposta,
+            tempo_ouvir=tempo_ouvir,
+            inicio_total=inicio_total,
+            tempo_ia=time.perf_counter() - inicio_ia,
+        )
         return historico
     if pede_bom_dia(norm):
         tratar_bom_dia()
@@ -299,45 +312,21 @@ def processar_audio(
 
 
 def gravar_uma_vez() -> np.ndarray:
-    return ouvir.gravar_automatico()
+    from voice.loop_voz import gravar_uma_vez as gravar
+
+    return gravar()
 
 
 def _texto_ajuda_gravacao() -> str:
-    cfg = carregar_audio()
-    modo = str(cfg.get("modo_gravacao", "silencio")).lower()
-    if modo == "fixo":
-        seg = float(cfg.get("segundos_gravacao", 12))
-        return f"Enter: gravar {seg:.0f} s fixos. Fale logo após Enter."
-    sil = float(cfg.get("gravacao_silencio_segundos", 1.5))
-    maximo = float(cfg.get("gravacao_max_segundos", 28))
-    return (
-        f"Enter: gravar até você calar ({sil:.1f} s de silêncio, "
-        f"máx. {maximo:.0f} s). Fale a frase inteira."
-    )
+    from voice.loop_voz import texto_ajuda_gravacao
+
+    return texto_ajuda_gravacao()
 
 
 def loop_apertar_para_falar() -> None:
-    historico: list[dict[str, str]] = []
-    from voice.melhor_microfone import usar_melhor
+    from voice.loop_voz import executar_loop
 
-    print("JARVIS — apertar para falar.")
-    print(f"Microfone: {nome_entrada(usar_melhor())}")
-    print(_texto_ajuda_gravacao() + " Ctrl+C: sair.")
-    print(f"Legendas em: {arquivo_legenda()}")
-    ok, nome = conversa.aquecer_modelo()
-    print(f"Modelo local pronto: {nome}." if ok else "Não aqueceu; confira o Ollama.")
-    print("Aquecendo a voz Kokoro (uma vez; ~20 s). Depois a fala acompanha a legenda.")
-    falar.aquecer_voz()
-    while True:
-        try:
-            entrada = input("\n[Enter para falar] ")
-        except (KeyboardInterrupt, EOFError):
-            print("\nAté logo.")
-            return
-        if entrada.strip().lower() in {"sair", "exit", "q"}:
-            return
-        audio = gravar_uma_vez()
-        historico = processar_audio(audio, historico)
+    executar_loop()
 
 
 def main() -> int:

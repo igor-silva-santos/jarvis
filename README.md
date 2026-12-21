@@ -5,8 +5,14 @@ O corpo do JARVIS pessoal: ouvidos, voz, duas palmas e o loop de voz em portugu�
 O cérebro é o [OpenJarvis](https://github.com/SWE-agent/OpenJarvis) rodando localmente (modelo no Ollama, servidor só em `127.0.0.1`). O `jarvis-casa` cuida do que o OpenJarvis ainda não faz bem: escuta, fala, ativação por palmas e o pedido «bom dia». Os dois conversam só por HTTP local ou linha de comando.
 
 ```
-duas palmas -> jarvis-casa (escuta) -> OpenJarvis (modelo e briefing) -> jarvis-casa (voz) -> alto-falante
+duas palmas -> jarvis-casa (escuta)
+  -> bom dia: OpenJarvis (briefing)
+  -> luz, tomada, temperatura: Home Assistant
+  -> o resto: OpenJarvis / Ollama
+  -> jarvis-casa (voz) -> alto-falante
 ```
+
+A casa entra pelo Home Assistant. O token fica só em `JARVIS_HA_TOKEN`. Detalhes em `docs/CASA.md`.
 
 ## Estrutura
 
@@ -16,7 +22,7 @@ duas palmas -> jarvis-casa (escuta) -> OpenJarvis (modelo e briefing) -> jarvis-
 | `scripts/` | PowerShell (casa, atalhos, áudio, persona) e Python (medição de modelos, checagem de linhas) |
 | `tests/` | Testes do pytest e do Pester (`*.Tests.ps1`) |
 | `docs/` | Guia completo passo a passo (`GUIA-JARVIS.md`) |
-| `config/` | `audio.yaml` (microfone, saída, voz), `cerebro.yaml` (modelos e tempos) e `caminhos.md` |
+| `config/` | `audio.yaml`, `cerebro.yaml`, `casa.yaml` (Home Assistant, sem token) e `caminhos.md` |
 | `personas/` | Persona do JARVIS em português (`jarvis-pt.md`) |
 | `clap/` | Detecção das duas palmas (fase futura) |
 | `PLANO.md` | Plano por fases, com o «Pronto quando» de cada uma |
@@ -56,6 +62,12 @@ powershell -ExecutionPolicy Bypass -File scripts\pausar.ps1
 ```
 
 Os dois aceitam `-Simular` para mostrar o que fariam sem fazer nada.
+
+Conferir se o Home Assistant responde (precisa de `JARVIS_HA_TOKEN` no ambiente):
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\checar-casa.ps1
+```
 
 Conferir se o Jarvis e o Ollama respondem:
 
