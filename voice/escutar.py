@@ -195,7 +195,7 @@ def responder_pergunta(
         return historico
 
     frase_imediata = frases_jarvis.aviso_antes_ollama()
-    print(f"(Ollama) {frase_imediata}")
+    print(f"(cérebro) {frase_imediata}")
     _falar_aguarde_curto(frase_imediata)
 
     pronto = threading.Event()

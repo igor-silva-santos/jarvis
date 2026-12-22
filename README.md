@@ -8,7 +8,7 @@ O cérebro é o [OpenJarvis](https://github.com/SWE-agent/OpenJarvis) rodando lo
 duas palmas -> jarvis-casa (escuta)
   -> bom dia: OpenJarvis (briefing)
   -> luz, tomada, temperatura: Home Assistant
-  -> o resto: OpenJarvis / Ollama
+  -> o resto: nuvem gratuita (se você ligar) -> OpenJarvis / Ollama
   -> jarvis-casa (voz) -> alto-falante
 ```
 
@@ -138,4 +138,5 @@ Regras do projeto: lint limpo, testes verdes e nenhum arquivo de código acima d
 - Nenhum segredo no repositório: chaves ficam em variáveis de ambiente ou arquivos fora dele (`.env` é ignorado).
 - O servidor escuta só em `127.0.0.1` e o analytics fica desligado.
 - O áudio dos ouvidos e da voz fica na memória do computador: não sai da máquina.
+- A conversa comum só vai à nuvem gratuita com `usar_nuvem: true` em `config/cerebro.yaml` e com `NVIDIA_API_KEY` ou `OPENROUTER_API_KEY` no ambiente. Sem isso, o cérebro continua local. Se a nuvem falhar, o Ollama responde.
 - Ações com efeito externo (enviar, apagar, pagar) pedem confirmação.

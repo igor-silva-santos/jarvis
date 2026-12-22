@@ -9,6 +9,8 @@ def test_sem_arquivo_devolve_os_padroes(tmp_path: Path) -> None:
     dados = carregar(tmp_path / "nao-existe.yaml")
     assert dados["modelo"] == "qwen3.5:4b"
     assert dados["preferir_openjarvis"] is True
+    assert dados["usar_nuvem"] is False
+    assert dados["segundos_nuvem"] == 20
 
 
 def test_converte_int_e_bool(tmp_path: Path) -> None:

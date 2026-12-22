@@ -1,4 +1,4 @@
-"""Modelos e tempos para conversa local (Ollama)."""
+"""Modelos e tempos da conversa: nuvem opcional e Ollama de reserva."""
 
 from __future__ import annotations
 
@@ -16,10 +16,24 @@ PADROES: dict[str, str | int | float | bool] = {
     "preferir_openjarvis": True,
     "respostas_rapidas": True,
     "revisar_transcricao": True,
+    "usar_nuvem": False,
+    "segundos_nuvem": 20,
+    "modelo_nuvem_nvidia": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "modelo_nuvem_openrouter": "openrouter/free",
 }
 
-_CHAVES_INT = {"segundos_antes_leve", "segundos_modelo_leve", "segundos_openjarvis"}
-_CHAVES_BOOL = {"preferir_openjarvis", "respostas_rapidas", "revisar_transcricao"}
+_CHAVES_INT = {
+    "segundos_antes_leve",
+    "segundos_modelo_leve",
+    "segundos_openjarvis",
+    "segundos_nuvem",
+}
+_CHAVES_BOOL = {
+    "preferir_openjarvis",
+    "respostas_rapidas",
+    "revisar_transcricao",
+    "usar_nuvem",
+}
 
 
 def _parse_bool(valor: str) -> bool:

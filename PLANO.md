@@ -125,6 +125,18 @@ O assistente pessoal continua no jarvis-casa. O Home Assistant só recebe comand
 
 Pronto quando: um comando simples de casa é falado de volta com o que o Home Assistant respondeu, e uma pergunta comum continua no OpenJarvis.
 
+## Extra — Nuvem gratuita com Ollama de reserva
+
+Pedido seu, antes do núcleo fechar. A conversa comum pode ir à nuvem gratuita. Briefing, casa e revisão da transcrição continuam locais. O Ollama entra quando a nuvem falha, a cota acaba ou a internet cai.
+
+- [x] Conversa tenta a nuvem só com `usar_nuvem: true` e chave no ambiente
+- [x] Segredos riscados antes do texto sair
+- [x] Se a nuvem falhar, segue OpenJarvis e depois Ollama (`qwen3.5:4b`, depois `qwen3.5:2b`)
+- [ ] Você gravou a chave no ambiente e ligou `usar_nuvem: true`
+- [ ] Você validou: pergunta comum pela nuvem e a mesma pergunta com a internet ou a chave desligada, respondida pelo Ollama
+
+Pronto quando: uma pergunta comum volta pela nuvem, uma falha da nuvem cai no Ollama, e nenhuma chave está no repositório.
+
 ## Checklist final
 
 - [ ] Duas palmas acordam o assistente e ele diz «Online. Às suas ordens.»
