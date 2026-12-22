@@ -21,7 +21,7 @@ A casa entra pelo Home Assistant. O token fica só em `JARVIS_HA_TOKEN`. Detalhe
 | `voice/` | Ouvidos e voz: transcrição (faster-whisper), fala (Kokoro), dispositivos de áudio, conversa local, persona e respostas rápidas |
 | `scripts/` | PowerShell (casa, atalhos, áudio, persona) e Python (medição de modelos, checagem de linhas) |
 | `tests/` | Testes do pytest e do Pester (`*.Tests.ps1`) |
-| `docs/` | Guia completo passo a passo (`GUIA-JARVIS.md`) |
+| `docs/` | Guia completo (`GUIA-JARVIS.md`), casa (`CASA.md`) e o diagnóstico do JARVIS (`JARVIS-ANTES-DEPOIS.md`) |
 | `config/` | `audio.yaml`, `cerebro.yaml`, `casa.yaml` (Home Assistant, sem token) e `caminhos.md` |
 | `personas/` | Persona do JARVIS em português (`jarvis-pt.md`) |
 | `clap/` | Detecção das duas palmas (fase futura) |
