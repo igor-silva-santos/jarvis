@@ -261,6 +261,31 @@ def test_servico_ok_confere_o_status() -> None:
         assert conversa._servico_ok("http://127.0.0.1:1/health") is True
 
 
+def test_responder_usa_nuvem_antes_do_ollama() -> None:
+    cfg = {**CFG, "usar_nuvem": True}
+    with patch("voice.conversa.carregar", return_value=cfg):
+        with patch("voice.conversa.nuvem.ativa", return_value=True):
+            with patch(
+                "voice.conversa.nuvem.responder",
+                return_value=("Da nuvem, senhor.", "nuvem-nvidia"),
+            ):
+                with patch("voice.conversa._tentar_modelo") as local:
+                    texto, diag, modelo, caiu = conversa.responder("oi", [])
+    assert (texto, diag, modelo, caiu) == ("Da nuvem, senhor.", "", "nuvem-nvidia", False)
+    local.assert_not_called()
+
+
+def test_responder_cai_no_ollama_quando_a_nuvem_falha() -> None:
+    cfg = {**CFG, "usar_nuvem": True, "preferir_openjarvis": False}
+    with patch("voice.conversa.carregar", return_value=cfg):
+        with patch("voice.conversa.nuvem.ativa", return_value=True):
+            with patch("voice.conversa.nuvem.responder", return_value=(None, "")):
+                with patch("voice.conversa._sessao_modelo", "qwen3.5:4b"):
+                    with patch("voice.conversa._tentar_modelo", return_value="Do Ollama."):
+                        texto, diag, modelo, caiu = conversa.responder("oi", [])
+    assert (texto, diag, modelo, caiu) == ("Do Ollama.", "", "qwen3.5:4b", False)
+
+
 def test_servico_ok_devolve_falso_quando_a_conexao_falha() -> None:
     with patch(
         "voice.conversa.urllib.request.urlopen",

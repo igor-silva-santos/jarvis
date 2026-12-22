@@ -9,6 +9,7 @@ import urllib.request
 from datetime import datetime
 from typing import Any
 
+from voice import nuvem
 from voice.config_cerebro import carregar
 from voice.persona import instrucao_sistema
 
@@ -136,6 +137,11 @@ def responder(
     principal = str(cfg["modelo"])
     leve = str(cfg["modelo_leve"])
     timeout_jarvis = float(cfg.get("segundos_openjarvis", 25))
+
+    if nuvem.ativa(cfg):
+        texto_nuvem, nome_nuvem = nuvem.responder(corpo, cfg)
+        if texto_nuvem:
+            return _limpar_para_fala(texto_nuvem), "", nome_nuvem, False
 
     if _preferir_openjarvis(cfg):
         texto = _tentar_openjarvis(corpo, principal, timeout_jarvis)

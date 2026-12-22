@@ -7,3 +7,8 @@ preferir_openjarvis: true
 # hora/data sem Ollama (false = tudo pelo modelo, com aviso de espera)
 respostas_rapidas: true
 revisar_transcricao: true
+# Nuvem gratuita: só depois da sua confirmação. A chave fica no ambiente, nunca aqui.
+usar_nuvem: false
+segundos_nuvem: 20
+modelo_nuvem_nvidia: nvidia/nemotron-3.5-lightning-30b-a3b
+modelo_nuvem_openrouter: openrouter/free
