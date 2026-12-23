@@ -10,6 +10,9 @@ dev = [
     "pytest>=8.3",
     "ruff>=0.8",
 ]
+windows-media = [
+    "winrt-Windows.Media.Control>=2",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

@@ -20,3 +20,13 @@ def test_mensagens_incluem_relogio_na_pergunta_de_hora() -> None:
     sistema = corpo[0]["content"]
     assert "Relógio do computador" in sistema
     assert "Use exatamente este horário" in usuario
+
+
+def test_pergunta_combinada_nao_pede_so_a_data() -> None:
+    pergunta = "que horas são que dia e hoje e ve para mim o clima de taquacetuba"
+    corpo = mensagens([], pergunta)
+    usuario = corpo[-1]["content"]
+    assert usuario == pergunta
+    assert "Responda só a data" not in usuario
+    assert _pergunta_sobre_hora(pergunta)
+    assert _pergunta_sobre_data(pergunta)

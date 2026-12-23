@@ -9,7 +9,7 @@ import urllib.request
 from datetime import datetime
 from typing import Any
 
-from voice import nuvem
+from voice import agente_ferramentas, nuvem
 from voice.config_cerebro import carregar
 from voice.persona import instrucao_sistema
 
@@ -36,14 +36,20 @@ def _data_texto() -> str:
 
 def _pergunta_sobre_hora(texto: str) -> bool:
     norm = re.sub(r"[^\w\s]", " ", texto.lower())
-    if _pergunta_sobre_data(texto):
-        return False
     return bool(re.search(r"\b(hora|horas|horario|relógio|relogio)\b", norm))
 
 
 def _pergunta_sobre_data(texto: str) -> bool:
     norm = re.sub(r"[^\w\s]", " ", texto.lower())
     return bool(re.search(r"\b(que dia|qual dia|data de hoje|dia de hoje|que data)\b", norm))
+
+
+def _pergunta_mista(texto: str) -> bool:
+    baixo = texto.lower()
+    tem_clima = bool(re.search(r"\b(clima|previs[aã]o|tempo)\b", baixo))
+    return (_pergunta_sobre_hora(texto) and _pergunta_sobre_data(texto)) or (
+        tem_clima and (_pergunta_sobre_hora(texto) or _pergunta_sobre_data(texto))
+    )
 
 
 def _instrucao_sistema() -> str:
@@ -55,18 +61,22 @@ def _limpar_para_fala(texto: str) -> str:
     limpo = re.sub(r"\*+", "", limpo)
     limpo = re.sub(r"^[-•]\s+", "", limpo, flags=re.MULTILINE)
     limpo = re.sub(r"\s+", " ", limpo)
+    limpo = re.sub(r"\bÀ suas\b", "Às suas", limpo)
+    limpo = re.sub(r"\bà suas\b", "às suas", limpo)
     return limpo.strip()
 
 
 def mensagens(historico: list[dict[str, str]], pergunta: str) -> list[dict[str, str]]:
     pergunta_final = pergunta
-    if _pergunta_sobre_data(pergunta):
+    so_data = _pergunta_sobre_data(pergunta) and not _pergunta_mista(pergunta)
+    so_hora = _pergunta_sobre_hora(pergunta) and not _pergunta_mista(pergunta)
+    if so_data:
         pergunta_final = (
             f"{pergunta}\n"
             f"(Data de hoje no Windows: {_data_texto()}. "
             "Responda só a data em português falado, sem inventar.)"
         )
-    elif _pergunta_sobre_hora(pergunta):
+    elif so_hora:
         pergunta_final = (
             f"{pergunta}\n"
             f"(Use exatamente este horário do Windows: {_agora_texto()}. "
@@ -143,6 +153,20 @@ def responder(
         if texto_nuvem:
             return _limpar_para_fala(texto_nuvem), "", nome_nuvem, False
 
+    ollama_no_ar = _servico_ok("http://127.0.0.1:11434/api/tags")
+    if ollama_no_ar:
+        agente = agente_ferramentas.tentar_modelos(
+            corpo,
+            principal,
+            leve,
+            cfg,
+            timeout_jarvis,
+            responder=_responder_com_ferramentas,
+            limpar=_limpar_para_fala,
+        )
+        if agente is not None:
+            return agente
+
     if _preferir_openjarvis(cfg):
         texto = _tentar_openjarvis(corpo, principal, timeout_jarvis)
         if texto:
@@ -163,7 +187,7 @@ def responder(
         texto = _tentar_modelo(corpo, leve, float(cfg["segundos_modelo_leve"]))
         if texto:
             return _limpar_para_fala(texto), "", leve, True
-    if _servico_ok("http://127.0.0.1:11434/api/tags"):
+    if ollama_no_ar:
         return (
             None,
             "O Ollama está no ar, mas os dois modelos demoraram demais. "
@@ -173,9 +197,23 @@ def responder(
         )
     return (
         None,
-        "O Ollama não está respondendo. Rode iniciar.ps1 ou preparar-modelo.ps1.",
+        "O Ollama não respondeu, mesmo após a tentativa de inicialização automática.",
         principal,
         False,
+    )
+
+
+def _responder_com_ferramentas(
+    corpo: list[dict[str, str]], modelo: str, timeout: float, *, max_passos: int = 5
+) -> tuple[str | None, bool]:
+    """Deixa o modelo escolher ferramentas, executar em ciclos e ler os resultados."""
+    return agente_ferramentas.responder_com_ferramentas(
+        corpo,
+        modelo,
+        timeout,
+        enviar=_enviar_json,
+        url=OLLAMA_CHAT,
+        max_passos=max_passos,
     )
 
 

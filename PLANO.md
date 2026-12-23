@@ -51,7 +51,9 @@ Adiada a pedido. O cérebro já conversa sem Gmail, Agenda e Tarefas. E-mail, ag
 - [ ] Projeto Google Cloud, APIs e credencial de app para computador
 - [ ] Troca temporária de escopos para somente leitura, conexão e reversão
 - [ ] Permissões conferidas em myaccount.google.com/permissions
-- [ ] Chave do OpenWeatherMap fora do repositório
+- [x] voice/clima.py: consulta de clima falado via Open-Meteo, sem chave
+- [ ] Voce validou clima e pergunta combinada de hora + clima no loop
+- [ ] Fonte de clima configurada no briefing do OpenJarvis
 - [ ] Feeds RSS testados e aprovados
 - [ ] `connect --list` confere as conexões
 

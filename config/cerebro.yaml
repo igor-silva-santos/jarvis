@@ -1,14 +1,21 @@
 modelo: qwen3.5:4b
 modelo_leve: qwen3.5:2b
+modelo_openultron: nemotron-mini:latest
 segundos_antes_leve: 45
 segundos_modelo_leve: 120
-segundos_openjarvis: 25
+segundos_saude: 5
+segundos_openjarvis: 60
 preferir_openjarvis: true
-# hora/data sem Ollama (false = tudo pelo modelo, com aviso de espera)
-respostas_rapidas: true
+url_openjarvis: http://127.0.0.1:8000
+url_openultron: http://127.0.0.1:8001
+# o loop de voz encaminha Jarvis ao OpenJarvis e Ultron ao OpenUltron
+agente_chat: simple
+max_tokens_chat: 160
+aquecer_chat: true
+respostas_rapidas: false
 revisar_transcricao: true
-# Nuvem gratuita: só depois da sua confirmação. A chave fica no ambiente, nunca aqui.
-usar_nuvem: false
+# Nuvem gratuita primeiro; requer uma chave no ambiente, guardada fora deste arquivo.
+usar_nuvem: true
 segundos_nuvem: 20
 modelo_nuvem_nvidia: nvidia/nemotron-3.5-lightning-30b-a3b
 modelo_nuvem_openrouter: openrouter/free

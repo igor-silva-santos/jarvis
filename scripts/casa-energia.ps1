@@ -3,6 +3,8 @@
 
 $script:DistroWsl = 'Ubuntu'
 $script:UsuarioWsl = 'igor'
+$script:BinarioJarvis = '/home/igor/.openjarvis/.venv/bin/jarvis'
+$script:LogOpenJarvis = '/home/igor/.openjarvis/server.log'
 $script:ProcessosWindows = @('ollama', 'ollama app', 'Docker Desktop', 'com.docker.backend')
 $script:Recipientes = @('homeassistant', 'home-assistant')
 
@@ -77,13 +79,59 @@ function Start-JarvisNoUbuntu {
     } catch {
         Write-Acao 'Ollama parado. Abrindo o servidor.'
     }
-    $exe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
+    $comandoOllama = Get-Command ollama.exe -ErrorAction SilentlyContinue
+    if ($comandoOllama) {
+        $exe = $comandoOllama.Source
+    } else {
+        $exe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
+        if (-not (Test-Path -LiteralPath $exe)) {
+            $exe = Join-Path $env:USERPROFILE 'AppData\Local\Programs\Ollama\ollama.exe'
+        }
+    }
     if (-not (Test-Path -LiteralPath $exe)) {
         Write-Acao "Não achei o Ollama em $exe"
         return
     }
     Start-Process -FilePath $exe -ArgumentList 'serve' -WindowStyle Hidden
     Start-Sleep -Seconds 3
+}
+
+function Start-OpenJarvisNoUbuntu {
+    param([switch] $Simular)
+    try {
+        Invoke-WebRequest -Uri 'http://127.0.0.1:8000/health' -UseBasicParsing -TimeoutSec 2 | Out-Null
+        Write-Acao 'Servidor OpenJarvis jÃ¡ estÃ¡ no ar.' -Simular:$Simular
+        return
+    } catch {
+        Write-Acao 'Subindo o servidor OpenJarvis no Ubuntu (WSL), sÃ³ em 127.0.0.1:8000.' -Simular:$Simular
+    }
+    if ($Simular) {
+        return
+    }
+    # Sem sh -lc: o WSL perde aspas, o redirecionamento e o &, e o log nem nasce.
+    # jarvis start desacopla o processo e grava em ~/.openjarvis/server.log.
+    $saida = & wsl -d $script:DistroWsl -u $script:UsuarioWsl -- `
+        $script:BinarioJarvis start --host 127.0.0.1 --port 8000 2>&1
+    foreach ($linha in @($saida)) {
+        if ($linha) {
+            Write-Acao "$linha"
+        }
+    }
+    $pronto = $false
+    foreach ($tentativa in 1..20) {
+        Start-Sleep -Seconds 1
+        try {
+            Invoke-WebRequest -Uri 'http://127.0.0.1:8000/health' -UseBasicParsing -TimeoutSec 2 | Out-Null
+            $pronto = $true
+            break
+        } catch {
+        }
+    }
+    if ($pronto) {
+        Write-Acao 'Servidor OpenJarvis pronto.'
+    } else {
+        Write-Acao "OpenJarvis nao respondeu. Confira $script:LogOpenJarvis no Ubuntu."
+    }
 }
 
 function Invoke-PausarCasa {
@@ -99,6 +147,7 @@ function Invoke-PausarCasa {
 function Invoke-IniciarCasa {
     param([switch] $Simular)
     Start-JarvisNoUbuntu -Simular:$Simular
+    Start-OpenJarvisNoUbuntu -Simular:$Simular
     Start-Recipientes -Simular:$Simular
     Write-Acao 'Partida pedida. O modelo pode levar um pouco até a primeira resposta.' -Simular:$Simular
 }

@@ -2,13 +2,13 @@
 
 O corpo do JARVIS pessoal: ouvidos, voz, duas palmas e o loop de voz em português.
 
-O cérebro é o [OpenJarvis](https://github.com/SWE-agent/OpenJarvis) rodando localmente (modelo no Ollama, servidor só em `127.0.0.1`). O `jarvis-casa` cuida do que o OpenJarvis ainda não faz bem: escuta, fala, ativação por palmas e o pedido «bom dia». Os dois conversam só por HTTP local ou linha de comando.
+Os cérebros são o [OpenJarvis](https://github.com/open-jarvis/OpenJarvis) em `127.0.0.1:8000` e o [OpenUltron](https://github.com/codeWithNitish01/OpenUltron) em `127.0.0.1:8001`. O `jarvis-casa` fica só com ouvidos, voz e o porteiro pelo nome. Os três conversam só por HTTP local ou linha de comando.
 
 ```
-duas palmas -> jarvis-casa (escuta)
-  -> bom dia: OpenJarvis (briefing)
-  -> luz, tomada, temperatura: Home Assistant
-  -> o resto: nuvem gratuita (se você ligar) -> OpenJarvis / Ollama
+fala -> jarvis-casa (escuta)
+  -> sem o nome: ignora
+  -> Jarvis: OpenJarvis
+  -> Ultron: OpenUltron
   -> jarvis-casa (voz) -> alto-falante
 ```
 
@@ -18,7 +18,7 @@ A casa entra pelo Home Assistant. O token fica só em `JARVIS_HA_TOKEN`. Detalhe
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `voice/` | Ouvidos e voz: transcrição (faster-whisper), fala (Kokoro), dispositivos de áudio, conversa local, persona e respostas rápidas |
+| `voice/` | Ouvidos e voz: transcrição (faster-whisper), fala (Kokoro ou voz clonada), agente com ferramentas, conversa local e persona |
 | `scripts/` | PowerShell (casa, atalhos, áudio, persona) e Python (medição de modelos, checagem de linhas) |
 | `tests/` | Testes do pytest e do Pester (`*.Tests.ps1`) |
 | `docs/` | Guia completo passo a passo (`GUIA-JARVIS.md`) |
@@ -46,6 +46,14 @@ python -m venv .venv
 ```
 
 Para o loop de voz, instale também as dependências de voz no `.venv` (veja `docs/GUIA-JARVIS.md`, Fase 6).
+
+O OpenUltron não entra neste repositório. Clone ao lado, no Windows, e sirva na porta 8001 (a 8000 fica com o OpenJarvis):
+
+```
+git clone https://github.com/codeWithNitish01/OpenUltron.git E:\Dados\Documents\gitlab-igordasilvasantos38\JARVIS\OpenUltron
+```
+
+Não rode o `init` do Ultron dentro do Ubuntu: ele grava em `~/.openjarvis` e pode misturar a configuração do OpenJarvis. Não abra o orb (`Start Ultron.cmd`) junto com o loop de voz: os dois disputam o microfone.
 
 ## Rodar
 
@@ -81,11 +89,25 @@ Comando do OpenJarvis direto do Windows (via Ubuntu):
 powershell -ExecutionPolicy Bypass -File scripts\jarvis.ps1 doctor
 ```
 
-Loop de voz (aperte Enter para falar):
+Subir os dois cérebros (OpenJarvis na 8000, OpenUltron na 8001, sem o orb):
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\iniciar-cerebros.ps1
+```
+
+Loop de voz (fale **Jarvis** ou **Ultron** para ativar; depois o pedido. Ctrl+C encerra):
 
 ```
 powershell -ExecutionPolicy Bypass -File scripts\escutar.ps1
 ```
+
+Voz clonada (XTTS local, amostra fora do repositório). Passo a passo em `docs/VOZ-CLONADA.md`:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\gravar-amostra-voz.ps1
+```
+
+Depois, em `config/audio.yaml`, `motor: clone`. O Kokoro continua o padrão.
 
 Escolher microfone e alto-falante (grava em `config/audio.yaml`):
 
@@ -139,4 +161,5 @@ Regras do projeto: lint limpo, testes verdes e nenhum arquivo de código acima d
 - O servidor escuta só em `127.0.0.1` e o analytics fica desligado.
 - O áudio dos ouvidos e da voz fica na memória do computador: não sai da máquina.
 - A conversa comum só vai à nuvem gratuita com `usar_nuvem: true` em `config/cerebro.yaml` e com `NVIDIA_API_KEY` ou `OPENROUTER_API_KEY` no ambiente. Sem isso, o cérebro continua local. Se a nuvem falhar, o Ollama responde.
+- O clima falado usa [Open-Meteo](https://open-meteo.com/en/docs) para uso pessoal não comercial; a API aberta não exige chave e não oferece garantia de disponibilidade.
 - Ações com efeito externo (enviar, apagar, pagar) pedem confirmação.

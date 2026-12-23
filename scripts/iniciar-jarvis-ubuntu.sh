@@ -10,10 +10,11 @@ if command -v ollama >/dev/null 2>&1; then
   fi
 fi
 
-if command -v jarvis >/dev/null 2>&1; then
+BINARIO="/home/igor/.openjarvis/.venv/bin/jarvis"
+if [ -x "$BINARIO" ]; then
   if ! curl -sf http://127.0.0.1:8000/health >/dev/null 2>&1; then
-    nohup jarvis serve --host 127.0.0.1 --port 8000 >/tmp/jarvis-casa.log 2>&1 &
+    "$BINARIO" start --host 127.0.0.1 --port 8000
   fi
 else
-  echo "jarvis nao encontrado no PATH do Ubuntu" >>/tmp/jarvis-casa.log
+  echo "jarvis nao encontrado em $BINARIO" >>/home/igor/.openjarvis/server.log
 fi

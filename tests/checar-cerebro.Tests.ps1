@@ -29,6 +29,7 @@ Describe 'checar-cerebro.ps1' {
         $r = Invoke-ScriptComWebFalsa 'function Invoke-WebRequest { param($Uri, [switch]$UseBasicParsing, $TimeoutSec) [pscustomobject]@{ StatusCode = 200 } }'
         $r.Codigo | Should -Be 0
         $r.Saida | Should -Match 'OK  Jarvis /health \(200\)'
+        $r.Saida | Should -Match 'OK  Ultron /health \(200\)'
         $r.Saida | Should -Match 'OK  Ollama /api/tags \(200\)'
     }
 
@@ -36,12 +37,12 @@ Describe 'checar-cerebro.ps1' {
         $r = Invoke-ScriptComWebFalsa 'function Invoke-WebRequest { throw "sem conexao" }'
         $r.Codigo | Should -Be 1
         $r.Saida | Should -Match 'FALTA Jarvis /health'
-        $r.Saida | Should -Match 'Suba a casa'
+        $r.Saida | Should -Match 'iniciar-cerebros'
     }
 
     It 'sai com 0 e avisa que só o Ollama está no ar' {
         $r = Invoke-ScriptComWebFalsa 'function Invoke-WebRequest { param($Uri, [switch]$UseBasicParsing, $TimeoutSec) if ($Uri -like "*11434*") { [pscustomobject]@{ StatusCode = 200 } } else { throw "sem conexao" } }'
         $r.Codigo | Should -Be 0
-        $r.Saida | Should -Match 'Ollama no ar; Jarvis serve nao'
+        $r.Saida | Should -Match 'OpenJarvis serve nao'
     }
 }

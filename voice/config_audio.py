@@ -11,16 +11,22 @@ PADROES = {
     "voz": "pm_santa",
     "velocidade": 0.92,
     "motor": "kokoro",
-    "fala_rapida": False,
-    "limite_fala_rapida": 400,
-    "whisper_model": "large-v3-turbo",
+    "fala_rapida": True,
+    "limite_fala_rapida": 280,
+    "whisper_model": "small",
+    "whisper_dispositivo": "cpu",
     "som_pensando": True,
     "volume_som_pensando": 0.07,
     "modo_gravacao": "silencio",
     "segundos_gravacao": 12,
     "gravacao_max_segundos": 28,
-    "gravacao_silencio_segundos": 1.5,
-    "gravacao_limiar_fala": 0.012,
+    "gravacao_silencio_segundos": 1.7,
+    "gravacao_limiar_fala": 0.006,
+    "gravacao_espera_sem_voz": 45,
+    "amostra_voz": "",
+    "clone_idioma": "pt",
+    "clone_dispositivo": "cpu",
+    "clone_velocidade": 1.0,
 }
 _CHAVES_BOOL = {"fala_rapida", "som_pensando"}
 _CHAVES_FLOAT = {
@@ -30,6 +36,8 @@ _CHAVES_FLOAT = {
     "gravacao_max_segundos",
     "gravacao_silencio_segundos",
     "gravacao_limiar_fala",
+    "gravacao_espera_sem_voz",
+    "clone_velocidade",
 }
 
 
@@ -68,6 +76,7 @@ _ORDEM_SALVAR = (
     "fala_rapida",
     "limite_fala_rapida",
     "whisper_model",
+    "whisper_dispositivo",
     "som_pensando",
     "volume_som_pensando",
     "modo_gravacao",
@@ -75,6 +84,11 @@ _ORDEM_SALVAR = (
     "gravacao_max_segundos",
     "gravacao_silencio_segundos",
     "gravacao_limiar_fala",
+    "gravacao_espera_sem_voz",
+    "amostra_voz",
+    "clone_idioma",
+    "clone_dispositivo",
+    "clone_velocidade",
 )
 
 

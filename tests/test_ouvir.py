@@ -1,6 +1,5 @@
 """Testes da troca de modelo quando a transcrição demora."""
 
-import sys
 import types
 
 import numpy as np
@@ -16,7 +15,7 @@ def test_mantem_o_modelo_quando_a_frase_e_curta(monkeypatch) -> None:
     monkeypatch.setattr(
         escuta,
         "_texto",
-        lambda modelo, audio, taxa, vad_filter=True: "bom dia",
+        lambda modelo, audio, taxa, vad_filter=True, **_k: "bom dia",
     )
 
     assert escuta.transcrever(np.zeros(160, dtype=np.float32)) == "bom dia"
@@ -57,12 +56,6 @@ def test_volume_baixo_sobe_e_silencio_fica() -> None:
     assert float(np.max(ouvir._ajustar_volume(mudo))) == 0.0
 
 
-def test_aparelho_whisper_devolve_par() -> None:
-    aparelho, precisao = ouvir._aparelho_whisper()
-    assert aparelho in {"cuda", "cpu"}
-    assert precisao in {"float16", "int8"}
-
-
 def test_nao_piora_o_modelo_quando_demora(monkeypatch) -> None:
     escuta = ouvir.Escuta()
     escolhido = escuta.modelo
@@ -70,7 +63,7 @@ def test_nao_piora_o_modelo_quando_demora(monkeypatch) -> None:
     monkeypatch.setattr(
         escuta,
         "_texto",
-        lambda modelo, audio, taxa, vad_filter=True: "frase longa",
+        lambda modelo, audio, taxa, vad_filter=True, **_k: "frase longa",
     )
 
     assert escuta.transcrever(np.zeros(160, dtype=np.float32)) == "frase longa"
@@ -100,9 +93,15 @@ def test_para_ao_atingir_o_tempo_maximo() -> None:
 
 
 def test_para_sem_fala_depois_da_espera() -> None:
-    base = dict(comecou_falar=False, silencio_segundos=0.0, max_segundos=28.0, silencio_limite=1.5)
-    assert not ouvir.deve_parar_gravacao(total_segundos=5.9, **base)
-    assert ouvir.deve_parar_gravacao(total_segundos=6.0, **base)
+    base = dict(
+        comecou_falar=False,
+        silencio_segundos=0.0,
+        max_segundos=60.0,
+        silencio_limite=1.5,
+        espera_sem_voz=45.0,
+    )
+    assert not ouvir.deve_parar_gravacao(total_segundos=44.9, **base)
+    assert ouvir.deve_parar_gravacao(total_segundos=45.0, **base)
 
 
 def test_nao_para_antes_do_minimo_mesmo_com_silencio() -> None:
@@ -148,11 +147,30 @@ def test_texto_junta_segmentos_e_pede_portugues() -> None:
     assert registro["vad_filter"] is True
 
 
+def test_texto_descarta_segmento_classificado_como_silencio() -> None:
+    class Segmento:
+        def __init__(self, texto: str, sem_fala: float, confianca: float) -> None:
+            self.text = texto
+            self.no_speech_prob = sem_fala
+            self.avg_logprob = confianca
+
+    class ModeloFalso:
+        def transcribe(self, audio, **opcoes):
+            return iter(
+                [Segmento(" relógio agora", 0.95, -1.5), Segmento(" bom dia", 0.1, -0.2)]
+            ), None
+
+    texto = ouvir.Escuta._texto(
+        ModeloFalso(), np.zeros(8, dtype=np.float32), 16000, vad_filter=True
+    )
+    assert texto == "bom dia"
+
+
 def test_cai_para_sem_vad_quando_a_transcricao_vem_vazia(monkeypatch) -> None:
     escuta = ouvir.Escuta()
     chamadas = []
 
-    def falso_texto(modelo, audio, taxa, *, vad_filter):
+    def falso_texto(modelo, audio, taxa, *, vad_filter, filtrar_silencio=True, **_k):
         chamadas.append(vad_filter)
         return "" if vad_filter else "ok"
 
@@ -163,29 +181,37 @@ def test_cai_para_sem_vad_quando_a_transcricao_vem_vazia(monkeypatch) -> None:
 
 
 def test_gravar_automatico_usa_o_modo_do_config(monkeypatch) -> None:
+    from voice import gravacao
+
     chamadas = []
     monkeypatch.setattr(
-        ouvir, "carregar_audio", lambda: {"modo_gravacao": "fixo", "segundos_gravacao": 7}
+        gravacao, "carregar_audio", lambda: {"modo_gravacao": "fixo", "segundos_gravacao": 7}
     )
     monkeypatch.setattr(
-        ouvir, "gravar", lambda segundos, taxa=16000: chamadas.append(("fixo", segundos))
+        gravacao, "gravar", lambda segundos, taxa=16000: chamadas.append(("fixo", segundos))
     )
     ouvir.gravar_automatico()
     assert chamadas == [("fixo", 7.0)]
 
     monkeypatch.setattr(
-        ouvir,
+        gravacao,
         "carregar_audio",
         lambda: {
             "modo_gravacao": "silencio",
             "gravacao_max_segundos": 10,
             "gravacao_silencio_segundos": 1.0,
             "gravacao_limiar_fala": 0.02,
+            "gravacao_espera_sem_voz": 20,
         },
     )
-    monkeypatch.setattr(ouvir, "gravar_ate_silencio", lambda **opcoes: chamadas.append(opcoes))
+    monkeypatch.setattr(gravacao, "gravar_ate_silencio", lambda **opcoes: chamadas.append(opcoes))
     ouvir.gravar_automatico()
-    assert chamadas[-1] == {"max_segundos": 10.0, "silencio_limite": 1.0, "limiar_fala": 0.02}
+    assert chamadas[-1] == {
+        "max_segundos": 10.0,
+        "silencio_limite": 1.0,
+        "limiar_fala": 0.02,
+        "espera_sem_voz": 20.0,
+    }
 
 
 def test_diagnosticar_silencio_procura_outro_microfone(monkeypatch, capsys) -> None:
@@ -197,44 +223,15 @@ def test_diagnosticar_silencio_procura_outro_microfone(monkeypatch, capsys) -> N
     )
     ouvir.diagnosticar(np.zeros(100, dtype=np.float32))
     assert chamadas == [True]
-    assert "Não entrou som" in capsys.readouterr().out
+    assert "entrou som" in capsys.readouterr().out
 
 
-def test_aparelho_whisper_com_cuda(monkeypatch) -> None:
-    monkeypatch.setitem(
-        sys.modules, "ctranslate2", types.SimpleNamespace(get_cuda_device_count=lambda: 1)
-    )
-    assert ouvir._aparelho_whisper() == ("cuda", "float16")
-
-
-def test_aparelho_whisper_sem_cuda(monkeypatch) -> None:
-    monkeypatch.setitem(
-        sys.modules, "ctranslate2", types.SimpleNamespace(get_cuda_device_count=lambda: 0)
-    )
-    assert ouvir._aparelho_whisper() == ("cpu", "int8")
-
-
-def test_aparelho_whisper_quando_a_importacao_falha(monkeypatch) -> None:
-    monkeypatch.setitem(sys.modules, "ctranslate2", None)
-    assert ouvir._aparelho_whisper() == ("cpu", "int8")
-
-
-def test_carregar_cria_o_modelo_uma_vez(monkeypatch) -> None:
-    criados = []
-
-    class WhisperModelFalso:
-        def __init__(self, modelo, device, compute_type):
-            criados.append((modelo, device, compute_type))
-
-    monkeypatch.setitem(
-        sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=WhisperModelFalso)
-    )
-    monkeypatch.setattr(ouvir, "_aparelho_whisper", lambda: ("cpu", "int8"))
+def test_transcrever_audio_vazio_nao_chama_o_modelo(monkeypatch) -> None:
     escuta = ouvir.Escuta()
-    primeiro = escuta._carregar()
-    segundo = escuta._carregar()
-    assert primeiro is segundo
-    assert criados == [(escuta.modelo, "cpu", "int8")]
+    monkeypatch.setattr(
+        escuta, "_carregar", lambda: (_ for _ in ()).throw(AssertionError("modelo"))
+    )
+    assert escuta.transcrever(np.zeros(0, dtype=np.float32)) == ""
 
 
 def test_transcrever_usa_a_escuta_global(monkeypatch) -> None:

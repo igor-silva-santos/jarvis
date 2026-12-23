@@ -82,6 +82,23 @@ Describe 'Modo real com tudo falso' {
         Invoke-IniciarCasa | Out-Null
 
         Should -Invoke Start-Process -Times 1 -Exactly
-        Should -Invoke Start-Sleep -Times 1 -Exactly
+        Should -Invoke Start-Sleep -Times 21 -Exactly
+        ($script:wslChamado -join "`n") | Should -Match '/home/igor/\.openjarvis/\.venv/bin/jarvis start --host 127\.0\.0\.1 --port 8000'
+        ($script:wslChamado -join "`n") | Should -Not -Match 'sh -lc'
+    }
+
+    It 'iniciar sobe o OpenJarvis com jarvis start, sem sh -lc' {
+        Mock Invoke-WebRequest {
+            if ($Uri -like '*11434*') {
+                return [pscustomobject]@{ StatusCode = 200 }
+            }
+            throw 'fora do ar'
+        }
+        Mock Start-Sleep { }
+
+        Invoke-IniciarCasa | Out-Null
+
+        ($script:wslChamado -join "`n") | Should -Match '-d Ubuntu -u igor -- /home/igor/\.openjarvis/\.venv/bin/jarvis start --host 127\.0\.0\.1 --port 8000'
+        ($script:wslChamado -join "`n") | Should -Not -Match 'jarvis-casa\.log'
     }
 }

@@ -30,11 +30,11 @@ $env:PATH = '__PASTA__;' + $env:PATH
 Describe 'jarvis.ps1' {
     It 'chama o jarvis do Ubuntu com os argumentos pedidos' {
         Invoke-JarvisComWslFalso 'doctor' |
-            Should -Be '-d Ubuntu -u igor -- /home/igor/.local/bin/jarvis doctor'
+            Should -Be '-d Ubuntu -u igor -- /home/igor/.openjarvis/.venv/bin/jarvis doctor'
     }
 
     It 'repassa todos os argumentos' {
         Invoke-JarvisComWslFalso 'digest --text-only --fresh' |
-            Should -Be '-d Ubuntu -u igor -- /home/igor/.local/bin/jarvis digest --text-only --fresh'
+            Should -Be '-d Ubuntu -u igor -- /home/igor/.openjarvis/.venv/bin/jarvis digest --text-only --fresh'
     }
 }

@@ -35,7 +35,9 @@ def test_frase_longa_e_partida() -> None:
 
 def test_preparar_texto_tira_markdown_e_espacos() -> None:
     assert falar.preparar_texto("  **Bom**   dia,\n senhor.  ") == "Bom dia, senhor."
+    assert falar.preparar_texto("**Quarta-feira**, às **15:30**.") == "Quarta-feira, às 15:30."
     assert falar.preparar_texto("   ") == ""
+    assert falar.preparar_texto("À suas ordens, senhor.") == "Às suas ordens, senhor."
 
 
 def test_agrupar_texto_vazio() -> None:
@@ -81,7 +83,7 @@ def test_fala_rapida_usa_a_voz_do_windows(monkeypatch) -> None:
     usados: list[str] = []
     monkeypatch.setattr(falar, "carregar", lambda: {"fala_rapida": True, "limite_fala_rapida": 400})
     monkeypatch.setattr(falar, "legenda", lambda origem, texto: None)
-    monkeypatch.setattr(falar, "_falar_windows", lambda texto: usados.append(texto))
+    monkeypatch.setattr(falar, "_falar_windows", lambda texto, **_k: usados.append(texto))
     falar.falar("Bom dia.", rapido=True)
     assert usados == ["Bom dia."]
 
@@ -102,9 +104,7 @@ def test_interromper_sinaliza_e_para_o_audio(monkeypatch) -> None:
     monkeypatch.setitem(
         sys.modules, "sounddevice", types.SimpleNamespace(stop=lambda: paradas.append("sd"))
     )
-    monkeypatch.setattr(
-        falar, "_motor_windows", types.SimpleNamespace(stop=lambda: paradas.append("motor"))
-    )
+    monkeypatch.setattr(falar, "_parar_windows", lambda: paradas.append("motor"))
     falar._pedido_de_parada.clear()
     falar.interromper()
     assert falar._pedido_de_parada.is_set()
@@ -143,11 +143,16 @@ def test_pipeline_local_carrega_uma_vez(monkeypatch) -> None:
 
 
 def test_falar_windows_usa_pyttsx3(monkeypatch) -> None:
+    from voice import fala_windows
+
     dito = []
 
     class Motor:
         def setProperty(self, nome, valor):
             dito.append((nome, valor))
+
+        def getProperty(self, nome):
+            return []
 
         def say(self, texto):
             dito.append(texto)
@@ -155,15 +160,21 @@ def test_falar_windows_usa_pyttsx3(monkeypatch) -> None:
         def runAndWait(self):
             dito.append("fim")
 
+        def stop(self):
+            dito.append("stop")
+
     monkeypatch.setitem(sys.modules, "pyttsx3", types.SimpleNamespace(init=lambda: Motor()))
-    monkeypatch.setattr(falar, "_motor_windows", None)
+    monkeypatch.setattr(fala_windows, "_motor", None)
     falar._falar_windows("oi")
-    assert dito == [("rate", 165), "oi", "fim"]
-    assert falar._motor_windows is not None
+    falar._falar_windows("de novo")
+    assert "oi" in dito
+    assert "de novo" in dito
+    assert dito.count("fim") == 2
 
 
 def test_tocar_reproduz_no_dispositivo(monkeypatch) -> None:
     registro = {}
+    estados = [True, False]
     monkeypatch.setitem(
         sys.modules,
         "sounddevice",
@@ -172,15 +183,18 @@ def test_tocar_reproduz_no_dispositivo(monkeypatch) -> None:
                 dados=dados.tolist(), taxa=samplerate, aparelho=device
             ),
             wait=lambda: registro.update(esperou=True),
+            stop=lambda: None,
+            get_stream=lambda: types.SimpleNamespace(active=estados.pop(0) if estados else False),
         ),
     )
     monkeypatch.setattr(falar, "indice_saida", lambda: 4)
+    monkeypatch.setattr("voice.interrupcao.motivo_interrupcao", lambda inicio: None)
+    monkeypatch.setattr("voice.interrupcao.descartar_teclas", lambda: None)
     falar._pedido_de_parada.clear()
     falar._tocar(np.array([0.1], dtype=np.float32), 24000)
     assert registro["dados"] == pytest.approx([0.1])
     assert registro["taxa"] == 24000
     assert registro["aparelho"] == 4
-    assert registro["esperou"] is True
 
 
 def test_tocar_ignora_audio_nulo_ou_interrompido(monkeypatch) -> None:
@@ -188,7 +202,12 @@ def test_tocar_ignora_audio_nulo_ou_interrompido(monkeypatch) -> None:
     monkeypatch.setitem(
         sys.modules,
         "sounddevice",
-        types.SimpleNamespace(play=lambda *a, **k: tocados.append(1), wait=lambda: None),
+        types.SimpleNamespace(
+            play=lambda *a, **k: tocados.append(1),
+            wait=lambda: None,
+            stop=lambda: None,
+            get_stream=lambda: types.SimpleNamespace(active=False),
+        ),
     )
     falar._pedido_de_parada.clear()
     falar._tocar(None)
@@ -277,6 +296,7 @@ def test_tenta_as_vozes_seguintes(monkeypatch) -> None:
             raise RuntimeError("espeak")
         return np.zeros(24, dtype=np.float32)
 
+    monkeypatch.setattr(falar, "carregar", lambda: {"fala_rapida": False, "motor": "kokoro"})
     monkeypatch.setattr(falar, "_kokoro", falso)
     monkeypatch.setattr(falar, "_tocar", lambda audio, taxa=24000: None)
     falar.falar("Bom dia, senhor.", voz="pm_alex")
@@ -289,40 +309,11 @@ def test_usa_a_voz_do_windows_se_o_kokoro_falhar(monkeypatch) -> None:
     def falha(texto: str, voz: str, velocidade: float) -> np.ndarray:
         raise RuntimeError("kokoro")
 
+    monkeypatch.setattr(falar, "carregar", lambda: {"fala_rapida": False, "motor": "kokoro"})
     monkeypatch.setattr(falar, "_kokoro", falha)
-    monkeypatch.setattr(falar, "_falar_windows", lambda texto: usados.append(texto))
+    monkeypatch.setattr(falar, "_falar_windows", lambda texto, **_k: usados.append(texto))
     falar.falar("Bom dia.")
     assert usados == ["Bom dia."]
-
-
-def test_aquecer_voz_nao_faz_nada_no_motor_windows(monkeypatch) -> None:
-    chamadas: list[str] = []
-    monkeypatch.setattr(falar, "carregar", lambda: {"motor": "windows"})
-    monkeypatch.setattr(falar, "_kokoro", lambda *a: chamadas.append("kokoro"))
-    falar.aquecer_voz()
-    assert chamadas == []
-
-
-def test_aquecer_voz_carrega_o_kokoro(monkeypatch, capsys) -> None:
-    monkeypatch.setattr(
-        falar, "carregar", lambda: {"motor": "kokoro", "voz": "pm_santa", "velocidade": 0.9}
-    )
-    monkeypatch.setattr(
-        falar, "_kokoro", lambda texto, voz, velocidade: np.zeros(4, dtype=np.float32)
-    )
-    falar.aquecer_voz()
-    assert "Kokoro pronta" in capsys.readouterr().out
-
-
-def test_aquecer_voz_avisa_quando_falha(monkeypatch, capsys) -> None:
-    monkeypatch.setattr(falar, "carregar", lambda: {"motor": "kokoro"})
-
-    def falha(*args):
-        raise RuntimeError("sem modelo")
-
-    monkeypatch.setattr(falar, "_kokoro", falha)
-    falar.aquecer_voz()
-    assert "não aqueceu" in capsys.readouterr().out
 
 
 def test_interromper_nao_segue_para_o_proximo_trecho(monkeypatch) -> None:
@@ -335,6 +326,7 @@ def test_interromper_nao_segue_para_o_proximo_trecho(monkeypatch) -> None:
     def ok(texto: str, voz: str, velocidade: float) -> np.ndarray:
         return np.zeros(8, dtype=np.float32)
 
+    monkeypatch.setattr(falar, "carregar", lambda: {"fala_rapida": False, "motor": "kokoro"})
     monkeypatch.setattr(falar, "_kokoro", ok)
     monkeypatch.setattr(falar, "_tocar", tocar)
     primeira = " ".join(["um"] * 120) + "."

@@ -21,6 +21,13 @@ def test_carregar_sem_arquivo_devolve_os_padroes(tmp_path: Path) -> None:
     assert dados["voz"] == "pm_santa"
     assert dados["velocidade"] == 0.92
     assert dados["motor"] == "kokoro"
+    assert dados["clone_idioma"] == "pt"
+    assert dados["clone_dispositivo"] == "cpu"
+    assert dados["clone_velocidade"] == 1.0
+    assert dados["amostra_voz"] == ""
+    assert dados["fala_rapida"] is True
+    assert dados["whisper_model"] == "small"
+    assert dados["whisper_dispositivo"] == "cpu"
 
 
 def test_carregar_converte_os_tipos(tmp_path: Path) -> None:
@@ -70,3 +77,36 @@ def test_salvar_mantem_chaves_fora_da_ordem_e_bools_minusculos(tmp_path: Path) -
     assert "som_pensando: false" in texto
     assert "extra: valor" in texto
     assert texto.index("voz: pf_dora") < texto.index("extra: valor")
+
+
+def test_carregar_le_as_chaves_da_voz_clonada(tmp_path: Path) -> None:
+    caminho = tmp_path / "audio.yaml"
+    caminho.write_text(
+        "motor: clone\n"
+        "amostra_voz: C:\\Users\\Igor\\AppData\\Local\\jarvis-casa\\voz\\amostra.wav\n"
+        "clone_idioma: pt\n"
+        "clone_dispositivo: cpu\n",
+        encoding="utf-8",
+    )
+    dados = carregar(caminho)
+    assert dados["motor"] == "clone"
+    assert dados["amostra_voz"].endswith("amostra.wav")
+    assert dados["clone_idioma"] == "pt"
+    assert dados["clone_dispositivo"] == "cpu"
+
+
+def test_salvar_grava_as_chaves_da_voz_clonada(tmp_path: Path) -> None:
+    caminho = tmp_path / "audio.yaml"
+    salvar(
+        {
+            "motor": "clone",
+            "amostra_voz": "D:\\voz\\amostra.wav",
+            "clone_idioma": "pt",
+            "clone_dispositivo": "cpu",
+        },
+        caminho,
+    )
+    texto = caminho.read_text(encoding="utf-8")
+    assert "motor: clone" in texto
+    assert "amostra_voz: D:\\voz\\amostra.wav" in texto
+    assert texto.index("motor: clone") < texto.index("amostra_voz:")

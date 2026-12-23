@@ -17,6 +17,22 @@ from voice.melhor_microfone import (
 )
 
 
+def test_prefere_fifine_mesmo_com_pico_menor() -> None:
+    medicoes = [
+        (3, "Microfone (USBAudio1.0)", 0.02),
+        (36, "Microfone (Fifine Microphone)", 0.004),
+    ]
+    assert escolher_indice(medicoes, atual=3) == 36
+
+
+def test_mantem_fifine_ja_escolhido() -> None:
+    medicoes = [
+        (36, "Microfone (Fifine Microphone)", 0.004),
+        (3, "Microfone (USBAudio1.0)", 0.02),
+    ]
+    assert escolher_indice(medicoes, atual=36) == 36
+
+
 def test_prefere_quem_tem_sinal() -> None:
     medicoes = [
         (1, "SteelSeries Sonar - Microphone", 0.0),

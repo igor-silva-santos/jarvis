@@ -33,6 +33,16 @@ def ativa(cfg: dict[str, str | int | float | bool]) -> bool:
     return bool(_chave("NVIDIA_API_KEY") or _chave("OPENROUTER_API_KEY"))
 
 
+def status(cfg: dict[str, str | int | float | bool]) -> str:
+    if not _ligado(cfg.get("usar_nuvem", False)):
+        return "Nuvem desligada; Ollama local fica como agente."
+    if _chave("OPENROUTER_API_KEY"):
+        return "Nuvem gratuita OpenRouter pronta; Ollama fica de reserva."
+    if _chave("NVIDIA_API_KEY"):
+        return "Nuvem NVIDIA pronta; Ollama fica de reserva."
+    return "Nuvem gratuita sem chave no ambiente; Ollama fica de reserva."
+
+
 def responder(
     mensagens: list[dict[str, str]],
     cfg: dict[str, str | int | float | bool],
@@ -41,18 +51,18 @@ def responder(
         return None, ""
     limpas = redigir.mensagens(mensagens)
     timeout = float(cfg.get("segundos_nuvem", 20))
-    chave_nvidia = _chave("NVIDIA_API_KEY")
-    if chave_nvidia:
-        modelo = str(cfg.get("modelo_nuvem_nvidia", MODELO_NVIDIA))
-        texto = _postar(NVIDIA_URL, chave_nvidia, modelo, limpas, timeout, nvidia=True)
-        if texto:
-            return texto, "nuvem-nvidia"
     chave_openrouter = _chave("OPENROUTER_API_KEY")
     if chave_openrouter:
         modelo = str(cfg.get("modelo_nuvem_openrouter", MODELO_OPENROUTER))
         texto = _postar(OPENROUTER_URL, chave_openrouter, modelo, limpas, timeout, nvidia=False)
         if texto:
             return texto, "nuvem-openrouter"
+    chave_nvidia = _chave("NVIDIA_API_KEY")
+    if chave_nvidia:
+        modelo = str(cfg.get("modelo_nuvem_nvidia", MODELO_NVIDIA))
+        texto = _postar(NVIDIA_URL, chave_nvidia, modelo, limpas, timeout, nvidia=True)
+        if texto:
+            return texto, "nuvem-nvidia"
     return None, ""
 
 
@@ -65,19 +75,51 @@ def _postar(
     *,
     nvidia: bool,
 ) -> str | None:
+    from voice import ferramentas
+
+    historico: list[dict[str, Any]] = [dict(item) for item in mensagens]
+    if historico and historico[0].get("role") == "system":
+        historico[0]["content"] = str(historico[0].get("content", "")) + (
+            "\n\n" + ferramentas.INSTRUCAO_AGENTE
+        )
     payload: dict[str, Any] = {
         "model": modelo,
-        "messages": mensagens,
+        "messages": historico,
         "stream": False,
         "max_tokens": 160,
         "temperature": 0.3,
+        "tools": ferramentas.TOOLS,
+        "tool_choice": "auto",
     }
     if nvidia:
         payload["chat_template_kwargs"] = {"enable_thinking": False}
-    dados = _enviar(url, chave, payload, timeout)
-    if dados is None:
-        return None
-    return _extrair(dados)
+    for _ in range(4):
+        dados = _enviar(url, chave, payload, timeout)
+        if dados is None:
+            return None
+        escolhas = dados.get("choices") or []
+        mensagem = (escolhas[0].get("message") or {}) if escolhas else {}
+        chamadas = mensagem.get("tool_calls") or []
+        if not chamadas:
+            return _extrair(dados)
+        historico.append(mensagem)
+        for chamada in chamadas:
+            funcao = chamada.get("function") or {}
+            nome = str(funcao.get("name", ""))
+            try:
+                argumentos = ferramentas.argumentos_tool(funcao.get("arguments", {}))
+                resultado = ferramentas.executar(nome, argumentos)
+            except (TypeError, ValueError, json.JSONDecodeError) as erro:
+                resultado = f"Não consegui executar essa ferramenta: {erro}."
+            historico.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": str(chamada.get("id", "")),
+                    "content": str(resultado),
+                }
+            )
+        payload["messages"] = historico
+    return None
 
 
 def _enviar(url: str, chave: str, payload: dict[str, Any], timeout: float) -> dict[str, Any] | None:

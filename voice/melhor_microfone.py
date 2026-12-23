@@ -24,6 +24,10 @@ def entrada_ruim(nome: str) -> bool:
     return any(trecho in texto for trecho in _RUINS)
 
 
+def entrada_preferida(nome: str) -> bool:
+    return "fifine" in nome.lower()
+
+
 def indices_para_medir(dispositivos: list, hosts: list | None = None) -> list[int]:
     todos: list[int] = []
     uteis: list[int] = []
@@ -43,10 +47,16 @@ def escolher_indice(
     vivos = [item for item in medicoes if item[2] is not None]
     if not vivos:
         return atual
+    atual_item = next((item for item in vivos if item[0] == atual), None)
+    preferidos = [item for item in vivos if entrada_preferida(item[1])]
+    if preferidos:
+        melhor_pref = max(preferidos, key=_nota)
+        if atual_item is None or not entrada_preferida(atual_item[1]):
+            return melhor_pref[0]
+        return atual
     melhor = max(vivos, key=_nota)
     if atual is None or melhor[0] == atual:
         return melhor[0]
-    atual_item = next((item for item in vivos if item[0] == atual), None)
     if atual_item is None:
         return melhor[0]
     if entrada_ruim(atual_item[1]) and not entrada_ruim(melhor[1]):

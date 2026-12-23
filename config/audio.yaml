@@ -1,16 +1,27 @@
-entrada: 3
-entrada_nome: Microfone (USBAudio1.0)
-saida: 4
+entrada: 36
+entrada_nome: Microfone (Fifine Microphone)
+saida: 12
 voz: pm_santa
 velocidade: 0.92
 motor: kokoro
-fala_rapida: false
-limite_fala_rapida: 400
-whisper_model: large-v3-turbo
+# Voz clonada (depois de gravar a amostra e instalar o coqui-tts):
+# motor: clone
+# amostra_voz: C:\Users\Igor\AppData\Local\jarvis-casa\voz\amostra.wav
+# clone_idioma: pt
+# clone_dispositivo: cpu
+# Fala curta no Windows (SAPI) para não travar a GTX 1050 de 2 GB.
+fala_rapida: true
+limite_fala_rapida: 280
+# small no processador: mais rápido e cabe com Ollama em 16 GB.
+# medium erra menos, mas no Ryzen 7 5700X cada frase pode levar vários segundos.
+# Se a fala completa ainda sair truncada, troque para medium e mantenha cpu.
+whisper_model: small
+whisper_dispositivo: cpu
 som_pensando: true
 volume_som_pensando: 0.07
 modo_gravacao: silencio
 segundos_gravacao: 12.0
 gravacao_max_segundos: 28.0
-gravacao_silencio_segundos: 1.5
+gravacao_silencio_segundos: 1.7
 gravacao_limiar_fala: 0.006
+gravacao_espera_sem_voz: 45

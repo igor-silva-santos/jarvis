@@ -6,12 +6,16 @@ import argparse
 import re
 import sys
 import threading
+import time
 
 import numpy as np
 
 from voice.config_audio import VOZES_KOKORO, carregar
 from voice.dispositivos import indice_saida
+from voice.fala_windows import falar as _falar_windows_motor
+from voice.fala_windows import parar as _parar_windows
 from voice.legenda import mostrar as legenda
+from voice.voz_clonada import MOTORES as MOTORES_CLONE
 
 TAXA = 24000
 MAX_TOKENS = 200
@@ -24,13 +28,15 @@ FRASES_DE_TESTE = (
 )
 
 _pedido_de_parada = threading.Event()
+_ouvir_de_novo = threading.Event()
 _pipeline = None
-_motor_windows = None
 
 
 def preparar_texto(texto: str) -> str:
-    limpo = re.sub(r"\*\*", "", texto)
+    limpo = re.sub(r"[*_`#]+", "", texto)
     limpo = re.sub(r"\s+", " ", limpo).strip()
+    limpo = re.sub(r"\bÀ suas\b", "Às suas", limpo)
+    limpo = re.sub(r"\bà suas\b", "às suas", limpo)
     return limpo
 
 
@@ -57,11 +63,29 @@ def agrupar(texto: str) -> list[str]:
 
 
 def aquecer_voz() -> None:
-    """Carrega o Kokoro em segundo plano para o briefing não travar depois."""
+    """Carrega o motor de fala para o briefing não travar depois."""
     cfg = carregar()
-    if str(cfg.get("motor", "kokoro")) == "windows":
+    motor = str(cfg.get("motor", "kokoro"))
+    if motor == "windows" or bool(cfg.get("fala_rapida", False)):
+        try:
+            from voice.fala_windows import aquecer as aquecer_windows
+
+            aquecer_windows()
+        except Exception as erro:
+            print(f"Aviso: voz do Windows não aqueceu ({erro}).")
+        if bool(cfg.get("fala_rapida", False)):
+            print("Fala rápida ligada: respostas curtas usam a voz do Windows.")
         return
-    voz = str(cfg.get("voz", "pm_santa"))
+    if motor in MOTORES_CLONE:
+        try:
+            from voice.voz_clonada import aquecer as aquecer_clone
+
+            aquecer_clone()
+            print("Voz clonada pronta para textos longos.")
+        except Exception as erro:
+            print(f"Aviso: voz clonada não aqueceu ({erro}).")
+        return
+    voz = str(cfg.get("voz", "pm_alex"))
     ritmo = float(cfg.get("velocidade", 0.92))
     try:
         _kokoro("Pronto.", voz, ritmo)
@@ -80,6 +104,7 @@ def falar(
     motor: str | None = None,
     rapido: bool | None = None,
     mostrar_legenda: bool = True,
+    quem: str = "jarvis",
 ) -> None:
     if nuvem:
         _recusar_nuvem(aprovado)
@@ -87,21 +112,35 @@ def falar(
     limpo = preparar_texto(texto)
     if not limpo:
         return
-    if mostrar_legenda:
-        legenda("JARVIS", limpo)
-    escolhida = voz or str(cfg.get("voz", "pm_santa"))
+    escolhida = voz or str(cfg.get("voz", "pm_alex"))
     ritmo = velocidade if velocidade is not None else float(cfg.get("velocidade", 0.92))
     modo = motor or str(cfg.get("motor", "kokoro"))
-    if _usar_voz_rapida(cfg, limpo, rapido):
+    if motor is None and _usar_voz_rapida(cfg, limpo, rapido):
         modo = "windows"
     _pedido_de_parada.clear()
+    legenda_mostrada = False
     for trecho in agrupar(limpo):
         if _pedido_de_parada.is_set():
             return
         if modo == "windows":
-            _falar_windows(trecho)
+            if mostrar_legenda and not legenda_mostrada:
+                legenda("JARVIS", limpo)
+                legenda_mostrada = True
+            _falar_windows(trecho, quem=quem)
         else:
-            _tocar(_sintetizar(trecho, escolhida, ritmo))
+            if modo in MOTORES_CLONE:
+                ritmo_clone = (
+                    velocidade
+                    if velocidade is not None
+                    else float(cfg.get("clone_velocidade", 1.0))
+                )
+                audio = _sintetizar_clone(trecho, escolhida, ritmo_clone)
+            else:
+                audio = _sintetizar(trecho, escolhida, ritmo)
+            if mostrar_legenda and not legenda_mostrada:
+                legenda("JARVIS", limpo)
+                legenda_mostrada = True
+            _tocar(audio)
         if _pedido_de_parada.is_set():
             return
 
@@ -112,16 +151,24 @@ def comparar_vozes(frase: str = FRASE_COMPARACAO) -> None:
         falar(frase, voz=nome, velocidade=0.92, motor="kokoro")
 
 
-def interromper() -> None:
+def interromper(*, ouvir_depois: bool = False) -> None:
     _pedido_de_parada.set()
+    if ouvir_depois:
+        _ouvir_de_novo.set()
     try:
         import sounddevice as sd
 
         sd.stop()
     except Exception:
         pass
-    if _motor_windows is not None:
-        _motor_windows.stop()
+    _parar_windows()
+
+
+def consumir_ouvir_de_novo() -> bool:
+    if not _ouvir_de_novo.is_set():
+        return False
+    _ouvir_de_novo.clear()
+    return True
 
 
 def _usar_voz_rapida(cfg: dict, texto: str, rapido: bool | None) -> bool:
@@ -131,7 +178,7 @@ def _usar_voz_rapida(cfg: dict, texto: str, rapido: bool | None) -> bool:
         return False
     if not bool(cfg.get("fala_rapida", True)):
         return False
-    limite = int(cfg.get("limite_fala_rapida", 400))
+    limite = int(cfg.get("limite_fala_rapida", 280))
     return len(texto) <= limite
 
 
@@ -157,6 +204,16 @@ def _ordem_vozes(principal: str) -> tuple[str, ...]:
     if principal in VOZES_KOKORO:
         return (principal, *restantes)
     return VOZES_KOKORO
+
+
+def _sintetizar_clone(texto: str, principal: str, velocidade: float) -> np.ndarray | None:
+    try:
+        from voice.voz_clonada import sintetizar
+
+        return sintetizar(texto, velocidade=velocidade)
+    except Exception as erro:
+        print(f"Voz clonada indisponível ({erro}). Usando o Kokoro.")
+        return _sintetizar(texto, principal, velocidade)
 
 
 def _sintetizar(texto: str, principal: str, velocidade: float) -> np.ndarray | None:
@@ -191,14 +248,8 @@ def _pipeline_local():
     return _pipeline
 
 
-def _falar_windows(texto: str) -> None:
-    global _motor_windows
-    import pyttsx3
-
-    _motor_windows = pyttsx3.init()
-    _motor_windows.setProperty("rate", 165)
-    _motor_windows.say(texto)
-    _motor_windows.runAndWait()
+def _falar_windows(texto: str, *, quem: str = "jarvis") -> None:
+    _falar_windows_motor(texto, quem=quem)
 
 
 def _tocar(audio: np.ndarray | None, taxa: int = TAXA) -> None:
@@ -206,8 +257,27 @@ def _tocar(audio: np.ndarray | None, taxa: int = TAXA) -> None:
         return
     import sounddevice as sd
 
+    from voice.interrupcao import descartar_teclas, motivo_interrupcao
+
+    descartar_teclas()
     sd.play(np.asarray(audio, dtype=np.float32), samplerate=taxa, device=indice_saida())
-    sd.wait()
+    inicio = time.perf_counter()
+    viu_ativo = False
+    while True:
+        if _pedido_de_parada.is_set():
+            sd.stop()
+            return
+        motivo = motivo_interrupcao(inicio=inicio)
+        if motivo:
+            interromper(ouvir_depois=(motivo == "ouvir"))
+            return
+        fluxo = sd.get_stream()
+        ativo = fluxo is not None and bool(getattr(fluxo, "active", False))
+        if ativo:
+            viu_ativo = True
+        elif viu_ativo or (time.perf_counter() - inicio) > 1.5:
+            return
+        time.sleep(0.04)
 
 
 def _argumentos() -> argparse.Namespace:
@@ -221,6 +291,11 @@ def _argumentos() -> argparse.Namespace:
         action="store_true",
         help="Usa a voz do Windows (só para comparar; costuma ser pior em português).",
     )
+    parser.add_argument(
+        "--clone",
+        action="store_true",
+        help="Usa a voz clonada (XTTS). Precisa da amostra WAV e do pacote coqui-tts.",
+    )
     return parser.parse_args()
 
 
@@ -230,7 +305,12 @@ def main() -> int:
         comparar_vozes()
         return 0
     texto = " ".join(args.texto) if args.texto else FRASES_DE_TESTE
-    motor = "windows" if args.windows else None
+    if args.windows:
+        motor = "windows"
+    elif getattr(args, "clone", False):
+        motor = "clone"
+    else:
+        motor = None
     falar(texto, voz=args.voz, velocidade=args.velocidade, motor=motor)
     return 0
 

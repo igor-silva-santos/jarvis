@@ -56,22 +56,22 @@ def test_responde_pela_nvidia(monkeypatch) -> None:
     assert "nvapi-abcdefghijk" not in payload["messages"][0]["content"]
 
 
-def test_cai_no_openrouter_quando_nvidia_falha(monkeypatch) -> None:
+def test_prefer_openrouter_gratis_antes_da_nvidia(monkeypatch) -> None:
     monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-teste-chave")
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-teste-chave")
     urls: list[str] = []
 
     def falso_enviar(url, chave, payload, timeout):
         urls.append(url)
-        if url == nuvem.NVIDIA_URL:
-            return None
-        return {"choices": [{"message": {"content": "Pelo reserva."}}]}
+        if url == nuvem.OPENROUTER_URL:
+            return {"choices": [{"message": {"content": "Pela nuvem gratuita."}}]}
+        return None
 
     with patch("voice.nuvem._enviar", side_effect=falso_enviar):
         texto, nome = nuvem.responder([{"role": "user", "content": "Oi"}], CFG)
-    assert texto == "Pelo reserva."
+    assert texto == "Pela nuvem gratuita."
     assert nome == "nuvem-openrouter"
-    assert urls == [nuvem.NVIDIA_URL, nuvem.OPENROUTER_URL]
+    assert urls == [nuvem.OPENROUTER_URL]
 
 
 def test_extrai_lista_e_remove_pensamento() -> None:
@@ -79,6 +79,50 @@ def test_extrai_lista_e_remove_pensamento() -> None:
     assert nuvem._extrair(dados) == "Olá, senhor."
     assert nuvem._extrair({}) is None
     assert nuvem._extrair({"choices": [{"message": {"content": "  "}}]}) is None
+
+
+def test_nuvem_pode_escolher_ferramenta_e_devolver_resultado(monkeypatch) -> None:
+    respostas = iter(
+        [
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "tool_calls": [
+                                {
+                                    "id": "call-1",
+                                    "function": {
+                                        "name": "get_current_media",
+                                        "arguments": {},
+                                    },
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+            {"choices": [{"message": {"content": "Está tocando a faixa certa."}}]},
+        ]
+    )
+    chamadas = []
+
+    def enviar(_url, _chave, payload, _timeout):
+        chamadas.append(payload)
+        return next(respostas)
+
+    monkeypatch.setattr("voice.nuvem._enviar", enviar)
+    monkeypatch.setattr("voice.ferramentas.executar", lambda nome, _args: f"resultado de {nome}")
+    texto = nuvem._postar(
+        nuvem.OPENROUTER_URL,
+        "chave-teste",
+        "openrouter/free",
+        [{"role": "user", "content": "o que toca?"}],
+        1,
+        nvidia=False,
+    )
+    assert texto == "Está tocando a faixa certa."
+    assert len(chamadas) == 2
+    assert chamadas[-1]["messages"][-1]["content"] == "resultado de get_current_media"
 
 
 def test_enviar_nao_vaza_falha_de_rede() -> None:

@@ -1,5 +1,6 @@
 .env
 *.wav
+amostras/
 .venv/
 __pycache__/
 *.pyc

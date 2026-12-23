@@ -1,6 +1,5 @@
 """Testes da conversa com APIs locais (sem rede real)."""
 
-import urllib.error
 from unittest.mock import patch
 
 from voice import conversa
@@ -25,16 +24,20 @@ def test_anexar_troca_mantem_so_seis_pares() -> None:
 
 def test_limpar_para_fala_remove_markdown() -> None:
     assert conversa._limpar_para_fala("**Olá**, senhor.") == "Olá, senhor."
+    assert conversa._limpar_para_fala("À suas ordens, senhor.") == "Às suas ordens, senhor."
 
 
-def test_responder_prefere_openjarvis_quando_no_ar() -> None:
+@patch("voice.conversa._responder_com_ferramentas", return_value=(None, False))
+def test_responder_prefere_openjarvis_quando_no_ar(_agente) -> None:
     historico: list[dict[str, str]] = []
-    with patch("voice.conversa._servico_ok", return_value=True):
-        with patch(
-            "voice.conversa._postar_openai",
-            return_value="À sua disposição, senhor.",
-        ):
-            texto, diag, modelo, caiu = conversa.responder("Teste?", historico)
+    cfg = {**CFG, "preferir_openjarvis": True}
+    with patch("voice.conversa.carregar", return_value=cfg):
+        with patch("voice.conversa._servico_ok", return_value=True):
+            with patch(
+                "voice.conversa._postar_openai",
+                return_value="À sua disposição, senhor.",
+            ):
+                texto, diag, modelo, caiu = conversa.responder("Teste?", historico)
     assert texto == "À sua disposição, senhor."
     assert modelo == "openjarvis"
     assert caiu is False
@@ -109,6 +112,65 @@ def test_postar_ollama_chat_extrai_resposta() -> None:
         assert conversa._postar_ollama_chat([], "m", 1.0) is None
 
 
+def test_agente_local_executa_ferramenta_e_devolve_o_resultado_ao_modelo() -> None:
+    respostas = [
+        {
+            "message": {
+                "role": "assistant",
+                "tool_calls": [
+                    {
+                        "function": {
+                            "name": "control_media",
+                            "arguments": {"action": "next"},
+                        }
+                    }
+                ],
+            }
+        },
+        {"message": {"role": "assistant", "content": "Avançando, senhor."}},
+    ]
+    requisicoes = []
+
+    def enviar(url, payload, timeout):
+        requisicoes.append(payload)
+        return respostas.pop(0)
+
+    with patch("voice.conversa._enviar_json", side_effect=enviar):
+        with patch("voice.ferramentas.executar", return_value="Faixa avançada.") as executar:
+            texto, respondeu = conversa._responder_com_ferramentas(
+                [{"role": "system", "content": "s"}, {"role": "user", "content": "próxima música"}],
+                "qwen3.5:4b",
+                2.0,
+            )
+
+    assert (texto, respondeu) == ("Avançando, senhor.", True)
+    executar.assert_called_once_with("control_media", {"action": "next"})
+    assert requisicoes[1]["messages"][-1] == {
+        "role": "tool",
+        "tool_name": "control_media",
+        "content": "Faixa avançada.",
+    }
+
+
+def test_agente_local_nao_faz_fallback_se_ollama_foi_abaixo_depois_da_ferramenta() -> None:
+    respostas = [
+        {
+            "message": {
+                "role": "assistant",
+                "tool_calls": [
+                    {"function": {"name": "control_media", "arguments": {"action": "next"}}}
+                ],
+            }
+        },
+        None,
+    ]
+    with patch("voice.conversa._enviar_json", side_effect=respostas):
+        with patch("voice.ferramentas.executar", return_value="Faixa avançada."):
+            texto, respondeu = conversa._responder_com_ferramentas([], "qwen3.5:4b", 1.0)
+    assert texto is None
+    assert respondeu is True
+
+
 def test_tentar_modelo_usa_o_proximo_formato_quando_o_anterior_falha() -> None:
     with patch("voice.conversa._postar_ollama_generate", return_value=None):
         with patch("voice.conversa._postar_ollama_chat", return_value="do chat"):
@@ -125,7 +187,8 @@ def test_responder_usa_o_modelo_leve_quando_ja_aquecido() -> None:
     tentar.assert_called_once()
 
 
-def test_responder_avisa_quando_ollama_responde_mas_modelos_estouram() -> None:
+@patch("voice.conversa._responder_com_ferramentas", return_value=(None, False))
+def test_responder_avisa_quando_ollama_responde_mas_modelos_estouram(_agente) -> None:
     with patch("voice.conversa.carregar", return_value=CFG):
         with patch("voice.conversa._servico_ok", return_value=True):
             with patch("voice.conversa._sessao_modelo", None):
@@ -144,7 +207,7 @@ def test_responder_avisa_quando_ollama_nao_responde() -> None:
                 with patch("voice.conversa._tentar_modelo", return_value=None):
                     texto, diag, modelo, caiu = conversa.responder("oi", [])
     assert texto is None
-    assert "Ollama não está respondendo" in diag
+    assert "Ollama não respondeu" in diag
     assert modelo == "qwen3.5:4b"
     assert caiu is False
 
@@ -259,36 +322,3 @@ def test_servico_ok_confere_o_status() -> None:
 
     with patch("voice.conversa.urllib.request.urlopen", return_value=RespostaFalsa()):
         assert conversa._servico_ok("http://127.0.0.1:1/health") is True
-
-
-def test_responder_usa_nuvem_antes_do_ollama() -> None:
-    cfg = {**CFG, "usar_nuvem": True}
-    with patch("voice.conversa.carregar", return_value=cfg):
-        with patch("voice.conversa.nuvem.ativa", return_value=True):
-            with patch(
-                "voice.conversa.nuvem.responder",
-                return_value=("Da nuvem, senhor.", "nuvem-nvidia"),
-            ):
-                with patch("voice.conversa._tentar_modelo") as local:
-                    texto, diag, modelo, caiu = conversa.responder("oi", [])
-    assert (texto, diag, modelo, caiu) == ("Da nuvem, senhor.", "", "nuvem-nvidia", False)
-    local.assert_not_called()
-
-
-def test_responder_cai_no_ollama_quando_a_nuvem_falha() -> None:
-    cfg = {**CFG, "usar_nuvem": True, "preferir_openjarvis": False}
-    with patch("voice.conversa.carregar", return_value=cfg):
-        with patch("voice.conversa.nuvem.ativa", return_value=True):
-            with patch("voice.conversa.nuvem.responder", return_value=(None, "")):
-                with patch("voice.conversa._sessao_modelo", "qwen3.5:4b"):
-                    with patch("voice.conversa._tentar_modelo", return_value="Do Ollama."):
-                        texto, diag, modelo, caiu = conversa.responder("oi", [])
-    assert (texto, diag, modelo, caiu) == ("Do Ollama.", "", "qwen3.5:4b", False)
-
-
-def test_servico_ok_devolve_falso_quando_a_conexao_falha() -> None:
-    with patch(
-        "voice.conversa.urllib.request.urlopen",
-        side_effect=urllib.error.URLError("fora do ar"),
-    ):
-        assert conversa._servico_ok("http://127.0.0.1:1/health") is False

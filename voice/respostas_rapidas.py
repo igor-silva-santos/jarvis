@@ -1,8 +1,9 @@
-"""Hora e data sem Ollama — resposta certa e em menos de um segundo."""
+"""Hora e data de emergência, só se o modelo estiver fora do ar."""
 
 from __future__ import annotations
 
 import re
+import unicodedata
 from datetime import datetime
 
 _MESES = (
@@ -26,7 +27,10 @@ def _agora_local() -> datetime:
 
 
 def _normalizar(texto: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", texto.lower())).strip()
+    sem_acento = "".join(
+        c for c in unicodedata.normalize("NFD", texto.lower()) if unicodedata.category(c) != "Mn"
+    )
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", sem_acento)).strip()
 
 
 def pergunta_sobre_data(texto: str) -> bool:
@@ -41,9 +45,15 @@ def pergunta_sobre_data(texto: str) -> bool:
 
 def pergunta_sobre_hora(texto: str) -> bool:
     norm = _normalizar(texto)
-    if pergunta_sobre_data(texto):
-        return False
     return bool(re.search(r"\b(hora|horas|horario|relogio)\b", norm))
+
+
+def resposta_sobre_hora(texto: str) -> bool:
+    norm = _normalizar(texto)
+    return bool(
+        re.search(r"\b(relogio|horario|hora atual)\b", norm)
+        or re.match(r"^(sao|agora sao)\s+", norm)
+    )
 
 
 def pergunta_pesquisa_web(texto: str) -> bool:
@@ -89,11 +99,16 @@ def frase_hora() -> str:
     return f"São {hora} e {minuto}, senhor."
 
 
-def resposta_direta(texto: str) -> str | None:
-    if pergunta_pesquisa_web(texto):
-        return frase_sem_internet()
+def emergencia_relogio(texto: str) -> str | None:
+    """Hora ou data locais quando o cérebro não respondeu."""
     if pergunta_sobre_data(texto):
         return frase_data()
     if pergunta_sobre_hora(texto):
         return frase_hora()
+    return None
+
+
+def resposta_direta(texto: str) -> str | None:
+    """Não intercepta conversa. Relógio local só via emergencia_relogio."""
+    del texto
     return None

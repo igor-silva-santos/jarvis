@@ -18,23 +18,16 @@ def _parece_hora_errada(norm: str) -> bool:
         return False
     if re.search(r"\b(hora|horas|horario|relogio)\b", norm):
         return True
-    confusos = {
-        "curacao",
-        "coracao",
-        "coacao",
-        "curacão",
-        "que hora sao",
+    # Evita converter palavras válidas em pedidos de hora.
+    return norm in {
         "que ora sao",
         "qua hora sao",
         "horas sao",
+        "que hora sao",
+        "que hora e",
+        "que oracao",
+        "que oracao sao",
     }
-    if norm in confusos:
-        return True
-    if re.match(r"^(cura|cor)[aã]?c", norm) and len(norm.split()) <= 3:
-        return True
-    if re.match(r"^que\s+or[ao]", norm):
-        return True
-    return False
 
 
 def _parece_data_errada(norm: str) -> bool:
@@ -60,7 +53,7 @@ def _corrigir_republica_e_similares(texto: str) -> tuple[str, str | None]:
         # Nomes próprios de pessoas/imperadores (ex.: Dom Pedro, Napoleão)
         # não recebem "a" por esta heurística.
         corrigido = re.sub(
-            r"\bproclamou\s+(?=rep[uú]blica\b)",
+            r"(?<!a )\bproclamou\s+(?=rep[uú]blica\b)",
             "proclamou a ",
             saida,
             count=1,
@@ -74,15 +67,77 @@ def _corrigir_republica_e_similares(texto: str) -> tuple[str, str | None]:
     return texto, None
 
 
+def _corrigir_cidades(texto: str) -> tuple[str, str | None]:
+    padrao = (
+        r"\b(?:t[áa]xituba|taquituba|taquacetuba|taquaracetuba|"
+        r"taqua\s*rituba|taquar[iy]tuba)\b"
+    )
+    if not re.search(padrao, texto, flags=re.IGNORECASE):
+        return texto, None
+    return re.sub(padrao, "Taquarituba", texto, flags=re.IGNORECASE), "Taquarituba"
+
+
+_ATALHOS = (
+    (r"\bque horas sao\b", "que horas são"),
+    (r"\bque ora sao\b", "que horas são"),
+    (r"\bque horas e\b", "que horas são"),
+    (r"\babre o crome\b", "abre o chrome"),
+    (r"\babre o cromo\b", "abre o chrome"),
+    (r"\babrir o crome\b", "abrir o chrome"),
+    (r"\bproxima musica\b", "próxima música"),
+    (r"\bproxim a musica\b", "próxima música"),
+    (r"\bpausa a musica\b", "pausa a música"),
+)
+
+
+def _aplicar_atalhos(texto: str) -> tuple[str, str | None]:
+    saida = texto
+    notas: list[str] = []
+    for padrao, troca in _ATALHOS:
+        if not re.search(padrao, _normalizar(saida)):
+            continue
+        novo = re.sub(padrao, troca, _normalizar(saida), count=1)
+        if novo != _normalizar(saida):
+            saida = novo
+            notas.append(troca)
+    if notas:
+        return saida, "ajuste: " + ", ".join(notas)
+    return texto, None
+
+
 def aplicar(texto: str) -> tuple[str, str | None]:
     """Devolve (texto para o loop, nota curta se houve correção)."""
     bruto = texto.strip()
     if not bruto:
         return bruto, None
+    bruto = re.sub(r"^(jarvis|jervis|jarves|javes)[,:]?\s+", "", bruto, flags=re.IGNORECASE)
+    bruto = re.sub(r"\s+(jarvis|jervis|jarves|javes)[.!?]?$", "", bruto, flags=re.IGNORECASE)
     norm = _normalizar(bruto)
-    if _parece_hora_errada(norm) and not re.search(r"\b(hora|horas)\b", norm):
+    sem_nome = re.sub(r"^(jarvis|jervis|jarves|javes)\s+", "", norm).strip()
+    hora_curta = {
+        "que ora sao",
+        "qua hora sao",
+        "horas sao",
+        "que hora sao",
+        "que hora e",
+        "que horas e",
+        "que oracao",
+        "que oracao sao",
+        "que horas sao",
+    }
+    if norm in hora_curta or sem_nome in hora_curta:
         return "que horas são", "ouvi como horário"
-    if _parece_data_errada(norm) and "que dia" not in norm:
+    if (_parece_hora_errada(norm) or _parece_hora_errada(sem_nome)) and not re.search(
+        r"\b(hora|horas)\b", norm
+    ):
+        return "que horas são", "ouvi como horário"
+    if (
+        _parece_data_errada(norm)
+        and "que dia" not in norm
+        and not re.search(r"\b(hora|horas|clima|tempo|previsao)\b", norm)
+    ):
         return "que dia é hoje", "ouvi como data"
+    bruto, nota_atalho = _aplicar_atalhos(bruto)
     bruto, nota_rep = _corrigir_republica_e_similares(bruto)
-    return bruto, nota_rep
+    bruto, nota_cidade = _corrigir_cidades(bruto)
+    return bruto, nota_atalho or nota_rep or nota_cidade
